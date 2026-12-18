@@ -1,0 +1,39 @@
+{
+  "source_model": "kimyh716/whisper-small-dialect-ko",
+  "source_revision": "67dae5a056f9ca381d36a5030f305ac83ab3bb95",
+  "source_url": "https://huggingface.co/kimyh716/whisper-small-dialect-ko/tree/67dae5a056f9ca381d36a5030f305ac83ab3bb95",
+  "source_weights_sha256": "d8c34a441b2f594f0b5b331b521557ec273424f462a84ef001e070176becd258",
+  "converted_at": "2026-12-07T22:37:40.466206+00:00",
+  "quantization": "int8",
+  "training_performed": false,
+  "preprocessor": "Exported feature_extractor from pinned source processor_config.json",
+  "tokenizer_compatibility": "Transformers 5 special-token list mapped to Transformers 4 additional_special_tokens; complete vocabulary IDs verified",
+  "versions": {
+    "transformers": "4.57.6",
+    "torch": "2.15.0",
+    "ctranslate2": "4.9.2",
+    "faster-whisper": "1.2.1"
+  },
+  "runtime_files": {
+    "model.bin": {
+      "sha256": "25fd19cfcfa29f4afdf458b2a4b44350afeb93d3831a25fbd249033dd9f84b75",
+      "size_bytes": 248203797
+    },
+    "config.json": {
+      "sha256": "364e66f09ce360358f61e549786419eedc8e6ab709186304dc77f84a3c4966c8",
+      "size_bytes": 2609
+    },
+    "tokenizer.json": {
+      "sha256": "4a5aad1240c9cb2eb3ea4f7af50d1c9e742f3c4060e64ca7e7d683f5374d9f55",
+      "size_bytes": 3931230
+    },
+    "preprocessor_config.json": {
+      "sha256": "22f1f9b49a5a2f1fc1f61b7aaae8e0df65bc536cd223db18a952de5dea2d3a58",
+      "size_bytes": 327
+    },
+    "vocabulary.json": {
+      "sha256": "aa4e6188766a36f6a7f3e44db3f74823c6fee0bf33a9559247e18fedb3bc8d55",
+      "size_bytes": 1119969
+    }
+  }
+}

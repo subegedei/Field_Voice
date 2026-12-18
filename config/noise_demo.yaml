@@ -1,0 +1,10 @@
+app:
+  mode: software_demo
+  retain_content: true
+audio:
+  noise_reduction:
+    enabled: true
+    strength: 1.2
+    minimum_gain: 0.2
+# Uses the same locally configured dialect model and real providers.
+# Compare with software_demo before selecting this for actual field speech.

@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "source_sha256": "531b1b6662af07f7d5e5c5a91334fc30f996d2a0a770c6697a1256823d7d7655",
+  "auto_replace": false,
+  "entries": [
+    {
+      "id": "CON-FIN-008",
+      "term": "단도리",
+      "standard": "준비",
+      "description": "작업을 위한 준비를 뜻하는 현장 표현.",
+      "sources": [
+        "https://www.korean.go.kr/common/download.do?c_file_name=b7f3a8bb-6fde-4de1-a224-1830693b5a16_0.pdf&file_path=etcData&o_file_name=%EB%B0%94%EB%A5%B8+%EA%B5%AD%EC%96%B4+%EC%83%9D%ED%99%9C+%28%EA%B5%90%EC%82%AC+%EC%A7%81%EB%AC%B4+%EC%97%B0%EC%88%98+%EA%B5%90%EC%9E%AC%29.pdf"
+      ]
+    },
+    {
+      "id": "CON-SAF-004",
+      "term": "아시바",
+      "standard": "작업 발판",
+      "description": "국립국어원 해당 표준 전문용어의 표기. 원문의 비계 종류나 구조를 추가 추측하지 않는다.",
+      "sources": [
+        "https://www.korean.go.kr/front/imprv/stndrdView.do?imprv_stndrd_seq=27745&mn_id=159"
+      ]
+    },
+    {
+      "id": "CON-STR-002",
+      "term": "공구리",
+      "standard": "콘크리트",
+      "description": "건설 재료를 가리키는 공구리의 표준 표현.",
+      "sources": [
+        "https://www.korean.go.kr/nkview/kclean/kclean_1.htm"
+      ]
+    },
+    {
+      "id": "CON-STR-016",
+      "term": "루베",
+      "standard": "세제곱미터",
+      "description": "부피 단위. 면적 단위와 구분하고 원래 수량을 유지한다.",
+      "sources": [
+        "https://www.korean.go.kr/front/imprv/stndrdView.do?imprv_stndrd_seq=27830&mn_id=159"
+      ]
+    },
+    {
+      "id": "CON-STR-017",
+      "term": "헤베",
+      "standard": "제곱미터",
+      "description": "면적 단위. 부피 단위와 구분하고 원래 수량을 유지한다.",
+      "sources": [
+        "https://www.korean.go.kr/common/download.do?c_file_name=5f0442f9-495b-432b-861d-97bf8b447a35_0.pdf&file_path=reportData&o_file_name=%EA%B5%AD%EC%96%B4%EC%88%9C%ED%99%94%EC%9A%A9%EC%96%B4%EC%9E%90%EB%A3%8C%EC%A7%91.pdf"
+      ]
+    },
+    {
+      "id": "MFG-PRC-003",
+      "term": "기스",
+      "standard": "흠집",
+      "description": "제품 표면의 흠집을 가리키는 기스의 표준 표현.",
+      "sources": [
+        "https://www.korean.go.kr/nkview/kclean/kclean_1.htm"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+app: {mode: full_mock}
+simulation: {playback_mode: instant}

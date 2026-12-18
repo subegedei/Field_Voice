@@ -1,0 +1,53 @@
+app:
+  name: FieldVoice
+  mode: full_mock
+  output_root: outputs
+  retain_content: false
+audio:
+  sample_rate: 16000
+  channels: 1
+  min_recording_seconds: 0.3
+  max_recording_seconds: 30
+  silence_rms: 0.003
+  noise_reduction:
+    enabled: false
+    strength: 1.2
+    minimum_gain: 0.2
+queue:
+  max_input_size: 100
+  max_output_size: 30
+  max_concurrent_instructions: 3
+  max_concurrent_stt: 1
+  max_concurrent_translations: 3
+  max_concurrent_tts: 3
+  priority_enabled: false
+timeout:
+  translation_seconds: 15
+  tts_seconds: 15
+  stt_seconds: 60
+  playback_seconds: 60
+  instruction_ttl_seconds: 120
+retry:
+  max_attempts: 3
+  initial_delay_seconds: 0.25
+simulation:
+  playback_mode: timed
+  tone_seconds: 0.16
+  delay_seconds: 0.02
+stt:
+  model: base
+  device: cpu
+  allow_cpu_fallback: false
+  vad: true
+languages:
+  source: ko
+  targets: [vi, th, ne]
+  voices:
+    vi: vi-VN-HoaiMyNeural
+    th: th-TH-PremwadeeNeural
+    ne: ne-NP-HemkalaNeural
+  rates: {vi: '+0%', th: '+0%', ne: '+0%'}
+devices:
+  - {device_id: VIRTUAL_SPEAKER_01, language: vi, output_type: virtual}
+  - {device_id: VIRTUAL_SPEAKER_02, language: th, output_type: virtual}
+  - {device_id: VIRTUAL_SPEAKER_03, language: ne, output_type: virtual}

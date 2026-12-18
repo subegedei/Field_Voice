@@ -1,0 +1,12 @@
+{"baseline": "지게차 2대를 확인하세요.", "candidate": "지게차 3대를 확인하세요.", "expected_terms": ["지게차"], "id": "numbers", "origin": "synthetic_fixture", "reference": "지게차 3대를 확인하세요."}
+{"baseline": "자재는 3밀리미터입니다.", "candidate": "자재는 3미터입니다.", "expected_terms": [], "id": "units", "origin": "synthetic_fixture", "reference": "자재는 3미터입니다."}
+{"baseline": "자재를 옮기세요.", "candidate": "자재를 옮기지 마세요.", "expected_terms": [], "id": "negation", "origin": "synthetic_fixture", "reference": "자재를 옮기지 마세요."}
+{"baseline": "오른쪽 통로를 확인하세요.", "candidate": "왼쪽 통로를 확인하세요.", "expected_terms": [], "id": "direction", "origin": "synthetic_fixture", "reference": "왼쪽 통로를 확인하세요."}
+{"baseline": "면적은 3루베입니다.", "candidate": "면적은 3헤베입니다.", "expected_terms": [], "id": "unit_area", "origin": "synthetic_fixture", "reference": "면적은 3헤베입니다."}
+{"baseline": "물량은 3헤베입니다.", "candidate": "물량은 3루베입니다.", "expected_terms": [], "id": "unit_volume", "origin": "synthetic_fixture", "reference": "물량은 3루베입니다."}
+{"baseline": "한 공수만 확인하세요.", "candidate": "한 개만 확인하세요.", "expected_terms": [], "id": "generic_count", "origin": "synthetic_fixture", "reference": "한 개만 확인하세요."}
+{"baseline": "콘크리트 2대를 확인하세요.", "candidate": "레미콘차 2대를 확인하세요.", "expected_terms": [], "id": "vehicle_material", "origin": "synthetic_fixture", "reference": "레미콘차 2대를 확인하세요."}
+{"baseline": "밀링을 확인하세요.", "candidate": "선반을 확인하세요.", "expected_terms": [], "id": "machine", "origin": "synthetic_fixture", "reference": "선반을 확인하세요."}
+{"baseline": "제품은 OK입니다.", "candidate": "제품은 NG입니다.", "expected_terms": [], "id": "status", "origin": "synthetic_fixture", "reference": "제품은 NG입니다."}
+{"baseline": "2조 2교대입니다.", "candidate": "3조 2교대입니다.", "expected_terms": [], "id": "shift", "origin": "synthetic_fixture", "reference": "3조 2교대입니다."}
+{"baseline": "수량은 5개입니다.", "candidate": "수량은 0.5개입니다.", "expected_terms": [], "id": "amount", "origin": "synthetic_fixture", "reference": "수량은 0.5개입니다."}

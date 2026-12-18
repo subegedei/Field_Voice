@@ -1,0 +1,52 @@
+{
+  "kind": "real_tts_from_prepared_translations",
+  "provider": "edge_tts",
+  "mock_audio": false,
+  "automatic_translation_performed": false,
+  "translation_origin": "fixture_unreviewed",
+  "source_text": "안전모를 착용해 주세요.",
+  "prepared_translations": {
+    "vi": "Vui lòng đội mũ bảo hộ.",
+    "th": "กรุณาสวมหมวกนิรภัย",
+    "ne": "कृपया सुरक्षा हेलमेट लगाउनुहोस्।"
+  },
+  "session_path": "C:\\Users\\admin\\Desktop\\Field_Voice\\outputs\\real-tts-validation\\real_tts_20261206_155751_eea4b0be",
+  "created_at": "2026-12-06T15:57:52.797001+00:00",
+  "results": [
+    {
+      "language": "vi",
+      "status": "COMPLETED",
+      "file": "000001_vi.wav",
+      "voice": "vi-VN-HoaiMyNeural",
+      "sample_rate": 16000,
+      "channels": 1,
+      "duration_seconds": 2.496,
+      "latency_ms": 1569.0863999989233,
+      "sha256": "9ee2ab7dbfb7af84cdf668d0a048c38e08a055a5ec763cc1490acf8efe57f059"
+    },
+    {
+      "language": "th",
+      "status": "COMPLETED",
+      "file": "000001_th.wav",
+      "voice": "th-TH-PremwadeeNeural",
+      "sample_rate": 16000,
+      "channels": 1,
+      "duration_seconds": 2.736,
+      "latency_ms": 1183.3200000000943,
+      "sha256": "a1813d635490e603672b155b2e8f1cad8b66a540813aa618100a5ff8550c1a26"
+    },
+    {
+      "language": "ne",
+      "status": "COMPLETED",
+      "file": "000001_ne.wav",
+      "voice": "ne-NP-HemkalaNeural",
+      "sample_rate": 16000,
+      "channels": 1,
+      "duration_seconds": 3.12,
+      "latency_ms": 1233.7804000017059,
+      "sha256": "46b6155a50cc0d6527edccc3e38e3fc00d793b17bb9227e480c7efd615e0d56d"
+    }
+  ],
+  "quality_review": "not_verified",
+  "physical_playback": "not_performed"
+}

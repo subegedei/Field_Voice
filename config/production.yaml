@@ -1,0 +1,6 @@
+# 실제 장치 이름/Host API는 장치 검색 후 설정. 아래 설정만으로 실제 검증을 뜻하지 않음.
+app: {mode: hardware_demo}
+devices:
+  - {device_id: speaker_01, language: vi, output_type: real, device_name: 'CONFIGURE_ME_A', host_api: Windows WASAPI}
+  - {device_id: speaker_02, language: th, output_type: real, device_name: 'CONFIGURE_ME_B', host_api: Windows WASAPI}
+  - {device_id: speaker_03, language: ne, output_type: real, device_name: 'CONFIGURE_ME_C', host_api: Windows WASAPI}

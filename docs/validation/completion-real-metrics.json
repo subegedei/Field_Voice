@@ -1,0 +1,102 @@
+{
+  "mode": "real_provider",
+  "accepted": 1,
+  "completed": 1,
+  "success_rate": 1.0,
+  "input_loss": 0,
+  "sequence_duplicates": 0,
+  "order_violations": 0,
+  "same_device_overlaps": 0,
+  "wrong_language_or_missing_files": 0,
+  "queue_high_water": {
+    "input": 1,
+    "VIRTUAL_SPEAKER_01": 1,
+    "VIRTUAL_SPEAKER_02": 1,
+    "VIRTUAL_SPEAKER_03": 1
+  },
+  "unfinished_workers": 0,
+  "latency_ms": {
+    "count": 1,
+    "mean": 7371.632700000191,
+    "median": 7371.632700000191,
+    "p95": 7371.632700000191,
+    "max": 7371.632700000191
+  },
+  "stage_latency_ms": {
+    "input_queue": {
+      "count": 1,
+      "mean": 0.08610000077169389,
+      "median": 0.08610000077169389,
+      "p95": 0.08610000077169389,
+      "max": 0.08610000077169389
+    },
+    "stt": {
+      "count": 1,
+      "mean": 1929.9965000027441,
+      "median": 1929.9965000027441,
+      "p95": 1929.9965000027441,
+      "max": 1929.9965000027441
+    },
+    "noise_reduction": {
+      "count": 0,
+      "mean": 0,
+      "median": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "correction": {
+      "count": 1,
+      "mean": 0.9474000034970231,
+      "median": 0.9474000034970231,
+      "p95": 0.9474000034970231,
+      "max": 0.9474000034970231
+    },
+    "translation": {
+      "count": 3,
+      "mean": 3826.5674666666505,
+      "median": 3920.539099999587,
+      "p95": 3943.174010000075,
+      "max": 3945.6890000001295
+    },
+    "tts": {
+      "count": 3,
+      "mean": 1553.580199998881,
+      "median": 1488.6183999988134,
+      "p95": 1723.0207900000096,
+      "max": 1749.0655000001425
+    },
+    "reorder": {
+      "count": 3,
+      "mean": 0.04996666636240358,
+      "median": 0.048800000513438135,
+      "p95": 0.070039998536231,
+      "max": 0.07239999831654131
+    },
+    "output_queue": {
+      "count": 3,
+      "mean": 0.06353333446895704,
+      "median": 0.061899998399894685,
+      "p95": 0.08017000000108965,
+      "max": 0.0822000001790002
+    },
+    "playback": {
+      "count": 3,
+      "mean": 6.051566665216039,
+      "median": 6.064599998353515,
+      "p95": 6.264939998072805,
+      "max": 6.287199998041615
+    },
+    "input_end_to_playback_start": {
+      "count": 3,
+      "mean": 7311.593266667235,
+      "median": 7293.93230000278,
+      "p95": 7358.597749999899,
+      "max": 7365.782799999579
+    }
+  },
+  "language_failure_rate": {
+    "vi": 0.0,
+    "ne": 0.0,
+    "th": 0.0
+  }
+}

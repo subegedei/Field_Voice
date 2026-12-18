@@ -1,0 +1,3 @@
+app:
+  mode: software_demo
+  retain_content: true  # Explicit demo profile: persist generated speech/text for review.

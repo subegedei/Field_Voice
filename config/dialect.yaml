@@ -1,0 +1,9 @@
+app:
+  mode: software_demo
+stt:
+  model: models/whisper-small-dialect-ko-ct2-int8
+  device: cpu
+  local_files_only: true
+  allow_cpu_fallback: false
+  vad: true
+  use_terminology_hints: true

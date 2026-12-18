@@ -1,0 +1,16 @@
+terms:
+  - {standard: 지게차, aliases: [지개차], description: 자재 운반 차량, translations: {vi: xe nâng, th: รถยก, ne: फोर्कलिफ्ट}}
+  - {standard: 안전모, aliases: [안전 모], description: 머리 보호구}
+  - {standard: 안전벨트, aliases: [안전 밸트], description: 추락 방지용 안전 장비}
+  - {standard: 작업 발판, aliases: [], description: 작업자가 올라서는 발판}
+  - {standard: 철근, aliases: [], description: 콘크리트 보강 철재}
+  - {standard: 거푸집, aliases: [], description: 콘크리트 성형 틀}
+  - {standard: 컨베이어 벨트, aliases: [콘베이어 벨트], description: 연속 운반 장치}
+  - {standard: 자재, aliases: [], description: 작업에 사용하는 재료}
+  - {standard: 용접, aliases: [], description: 금속 접합 작업}
+  - {standard: 전원 차단, aliases: [], description: 전기 공급 차단}
+  - {standard: 작업 중지, aliases: [], description: 현재 작업을 멈춤}
+  - {standard: 보호구, aliases: [], description: 작업자 보호 장비}
+  - {standard: 공구함, aliases: [], description: 공구 보관함}
+  - {standard: 작업장, aliases: [], description: 작업 장소}
+  - {standard: 적재, aliases: [], description: 화물을 쌓아 실음}

@@ -1,0 +1,4 @@
+# 참고용 언어 목록. 실행 시 default.yaml의 languages를 사용하며 --config로 덮어쓸 수 있음.
+languages:
+  source: ko
+  targets: [vi, th, ne]

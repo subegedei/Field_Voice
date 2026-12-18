@@ -1,0 +1,3 @@
+{"baseline": "지개차 2대는 오른쪽으로 옮기세요.", "candidate": "지게차 3대는 왼쪽으로 옮기지 마세요.", "expected_terms": ["지게차"], "id": "synthetic_01", "origin": "synthetic_fixture", "reference": "지게차 3대는 왼쪽으로 옮기지 마세요."}
+{"baseline": "공구리 4루베를 확인하세요.", "candidate": "공구리 3루베를 확인하세요.", "expected_terms": ["공구리", "루베"], "id": "synthetic_02", "origin": "synthetic_fixture", "reference": "공구리 3루베를 확인하세요."}
+{"baseline": "작업을 중지하세요.", "candidate": "작업을 시작하세요.", "expected_terms": [], "id": "synthetic_03", "origin": "synthetic_fixture", "reference": "작업을 중지하세요."}

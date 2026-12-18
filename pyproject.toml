@@ -1,0 +1,53 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fieldvoice"
+version = "0.1.0"
+description = "산업 현장 다국어 업무 지시 파이프라인"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+  "numpy>=1.26,<3", "soundfile>=0.12,<1", "sounddevice>=0.5,<1",
+  "pydantic-settings>=2.6,<3", "pyyaml>=6,<7", "python-dotenv>=1,<2",
+  "PySide6>=6.8,<7", "qasync>=0.27,<1",
+]
+
+[project.optional-dependencies]
+ai = ["faster-whisper>=1.1,<2", "openai>=1.60,<3", "edge-tts>=7,<8", "av>=14,<17"]
+model-setup = ["transformers>=4.45,<5", "torch>=2.6,<3"]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "pytest-asyncio>=0.25,<2", "ruff>=0.9,<1", "psutil>=6,<8"]
+
+[project.scripts]
+fieldvoice = "fieldvoice.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fieldvoice"]
+
+[tool.hatch.build.targets.wheel.force-include]
+config = "fieldvoice/resources/config"
+fixtures = "fieldvoice/resources/fixtures"
+
+[tool.hatch.build.targets.sdist]
+exclude = ["/.env", "/models", "/outputs", "/.uv-cache", "/.python", "/.venv", "/dist", "/docs/application", "/data",
+           "/.pytest_cache", "/.ruff_cache", "**/__pycache__"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = ["hardware: requires explicitly enabled physical equipment", "performance: mock load tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+extend-exclude = [".python", ".uv-cache", ".venv", "outputs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+ignore = ["ASYNC109"]  # Public methods implement their timeout with asyncio.timeout/wait_for.
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/write_reports.py" = ["E501"]  # Generated Markdown table rows and command strings.

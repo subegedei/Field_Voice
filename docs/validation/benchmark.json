@@ -1,0 +1,601 @@
+[
+  {
+    "mode": "mock",
+    "accepted": 10,
+    "completed": 10,
+    "success_rate": 1.0,
+    "input_loss": 0,
+    "sequence_duplicates": 0,
+    "order_violations": 0,
+    "same_device_overlaps": 0,
+    "wrong_language_or_missing_files": 0,
+    "queue_high_water": {
+      "input": 7,
+      "speaker_00": 1,
+      "speaker_01": 2,
+      "speaker_02": 1
+    },
+    "unfinished_workers": 0,
+    "latency_ms": {
+      "count": 10,
+      "mean": 24.784569999974337,
+      "median": 25.116300000263436,
+      "p95": 34.65314999957627,
+      "max": 35.0189999990107
+    },
+    "stage_latency_ms": {
+      "input_queue": {
+        "count": 10,
+        "mean": 12.123450000035518,
+        "median": 12.743999999656808,
+        "p95": 24.34835999911229,
+        "max": 24.95459999954619
+      },
+      "stt": {
+        "count": 0,
+        "mean": 0,
+        "median": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "noise_reduction": {
+        "count": 0,
+        "mean": 0,
+        "median": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "correction": {
+        "count": 10,
+        "mean": 0.10081000018544728,
+        "median": 0.010000000656873453,
+        "p95": 0.5111150000629996,
+        "max": 0.9176000003208173
+      },
+      "translation": {
+        "count": 30,
+        "mean": 0.7087600000280266,
+        "median": 0.08069999967119657,
+        "p95": 2.8934649997609085,
+        "max": 2.920099999755621
+      },
+      "tts": {
+        "count": 30,
+        "mean": 7.7041599998968495,
+        "median": 7.581800000480143,
+        "p95": 10.585625000385335,
+        "max": 11.943099998461548
+      },
+      "reorder": {
+        "count": 30,
+        "mean": 0.02661333322369804,
+        "median": 0.02485000095475698,
+        "p95": 0.038055000550230034,
+        "max": 0.07870000081311446
+      },
+      "output_queue": {
+        "count": 30,
+        "mean": 0.27928333311137976,
+        "median": 0.045849999878555536,
+        "p95": 1.5525700000580365,
+        "max": 3.431099999943399
+      },
+      "playback": {
+        "count": 30,
+        "mean": 2.347639999970852,
+        "median": 2.2972499991738005,
+        "p95": 3.125775000808062,
+        "max": 5.603800000244519
+      },
+      "input_end_to_playback_start": {
+        "count": 30,
+        "mean": 21.076773333273497,
+        "median": 21.699899999475747,
+        "p95": 32.73014499955025,
+        "max": 33.46599999895261
+      }
+    },
+    "language_failure_rate": {
+      "vi": 0.0,
+      "ne": 0.0,
+      "th": 0.0
+    },
+    "scenario": "A",
+    "devices": 3,
+    "managers": 1,
+    "playback": "instant",
+    "wall_seconds": 0.0880317000010109,
+    "peak_observed_rss_mb": 50.125,
+    "session_path": "C:\\Users\\admin\\Desktop\\Field_Voice\\outputs\\autonomous-verification\\benchmark\\A_393d4933"
+  },
+  {
+    "mode": "mock",
+    "accepted": 100,
+    "completed": 100,
+    "success_rate": 1.0,
+    "input_loss": 0,
+    "sequence_duplicates": 0,
+    "order_violations": 0,
+    "same_device_overlaps": 0,
+    "wrong_language_or_missing_files": 0,
+    "queue_high_water": {
+      "input": 97,
+      "speaker_00": 2,
+      "speaker_01": 2,
+      "speaker_02": 2
+    },
+    "unfinished_workers": 0,
+    "latency_ms": {
+      "count": 100,
+      "mean": 168.54818100007833,
+      "median": 165.72985000038898,
+      "p95": 306.88170499870466,
+      "max": 318.3890000000247
+    },
+    "stage_latency_ms": {
+      "input_queue": {
+        "count": 100,
+        "mean": 154.97232499994425,
+        "median": 154.6225999991293,
+        "p95": 294.38035999928616,
+        "max": 309.59489999986545
+      },
+      "stt": {
+        "count": 0,
+        "mean": 0,
+        "median": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "noise_reduction": {
+        "count": 0,
+        "mean": 0,
+        "median": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "correction": {
+        "count": 100,
+        "mean": 0.013088000032439595,
+        "median": 0.01275000067835208,
+        "p95": 0.01753500046106637,
+        "max": 0.02190000122936908
+      },
+      "translation": {
+        "count": 300,
+        "mean": 0.1326593333396886,
+        "median": 0.08435000017925631,
+        "p95": 0.3706049998982053,
+        "max": 0.6338000002870103
+      },
+      "tts": {
+        "count": 300,
+        "mean": 8.04268300002756,
+        "median": 7.905800000116869,
+        "p95": 10.445854999306906,
+        "max": 16.013200000088545
+      },
+      "reorder": {
+        "count": 300,
+        "mean": 0.032021333239147985,
+        "median": 0.025600000299164094,
+        "p95": 0.05564000011872859,
+        "max": 0.2644000014697667
+      },
+      "output_queue": {
+        "count": 300,
+        "mean": 0.9474183333683565,
+        "median": 0.5903500004933449,
+        "p95": 3.459150001253875,
+        "max": 5.297400000927155
+      },
+      "playback": {
+        "count": 300,
+        "mean": 2.8547113332751906,
+        "median": 2.6815999999598716,
+        "p95": 4.1091199985203275,
+        "max": 10.88759999947797
+      },
+      "input_end_to_playback_start": {
+        "count": 300,
+        "mean": 164.31387400002373,
+        "median": 162.99474999959784,
+        "p95": 303.73630000021876,
+        "max": 317.250399999466
+      }
+    },
+    "language_failure_rate": {
+      "vi": 0.0,
+      "ne": 0.0,
+      "th": 0.0
+    },
+    "scenario": "B",
+    "devices": 3,
+    "managers": 1,
+    "playback": "instant",
+    "wall_seconds": 0.37917430000015884,
+    "peak_observed_rss_mb": 54.7890625,
+    "session_path": "C:\\Users\\admin\\Desktop\\Field_Voice\\outputs\\autonomous-verification\\benchmark\\B_776c7e7b"
+  },
+  {
+    "mode": "mock",
+    "accepted": 100,
+    "completed": 100,
+    "success_rate": 1.0,
+    "input_loss": 0,
+    "sequence_duplicates": 0,
+    "order_violations": 0,
+    "same_device_overlaps": 0,
+    "wrong_language_or_missing_files": 0,
+    "queue_high_water": {
+      "input": 97,
+      "speaker_00": 7,
+      "speaker_01": 3,
+      "speaker_02": 6,
+      "speaker_03": 6,
+      "speaker_04": 5,
+      "speaker_05": 7,
+      "speaker_06": 7,
+      "speaker_07": 6,
+      "speaker_08": 8,
+      "speaker_09": 8,
+      "speaker_10": 6,
+      "speaker_11": 7,
+      "speaker_12": 6,
+      "speaker_13": 6,
+      "speaker_14": 6,
+      "speaker_15": 6,
+      "speaker_16": 6,
+      "speaker_17": 8,
+      "speaker_18": 6,
+      "speaker_19": 7,
+      "speaker_20": 7,
+      "speaker_21": 7,
+      "speaker_22": 6,
+      "speaker_23": 8,
+      "speaker_24": 6,
+      "speaker_25": 6,
+      "speaker_26": 8,
+      "speaker_27": 8,
+      "speaker_28": 6,
+      "speaker_29": 7
+    },
+    "unfinished_workers": 0,
+    "latency_ms": {
+      "count": 100,
+      "mean": 607.6338079999732,
+      "median": 615.0397999999768,
+      "p95": 1109.5958750005593,
+      "max": 1142.0855999986088
+    },
+    "stage_latency_ms": {
+      "input_queue": {
+        "count": 100,
+        "mean": 516.2073659999623,
+        "median": 519.6901999988768,
+        "p95": 990.3267500002585,
+        "max": 1045.4062999997404
+      },
+      "stt": {
+        "count": 0,
+        "mean": 0,
+        "median": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "noise_reduction": {
+        "count": 0,
+        "mean": 0,
+        "median": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "correction": {
+        "count": 100,
+        "mean": 0.015158000187511789,
+        "median": 0.015100000382517464,
+        "p95": 0.01900000097521115,
+        "max": 0.021300000298651867
+      },
+      "translation": {
+        "count": 300,
+        "mean": 1.164523000018865,
+        "median": 0.47124999946390744,
+        "p95": 3.6977850007133393,
+        "max": 5.374999998821295
+      },
+      "tts": {
+        "count": 300,
+        "mean": 26.23392733337217,
+        "median": 26.495000000068103,
+        "p95": 35.94640499986781,
+        "max": 44.56390000086685
+      },
+      "reorder": {
+        "count": 300,
+        "mean": 0.3811029999512054,
+        "median": 0.32995000037772115,
+        "p95": 0.9630100002141263,
+        "max": 2.0084999996470287
+      },
+      "output_queue": {
+        "count": 3000,
+        "mean": 35.96675473333804,
+        "median": 35.96354999990581,
+        "p95": 64.61847000146005,
+        "max": 86.90019999994547
+      },
+      "playback": {
+        "count": 3000,
+        "mean": 11.249781866665822,
+        "median": 10.969150000164518,
+        "p95": 14.697440001236826,
+        "max": 30.281699999250122
+      },
+      "input_end_to_playback_start": {
+        "count": 3000,
+        "mean": 580.8067971667109,
+        "median": 583.6455499993463,
+        "p95": 1084.6830449990193,
+        "max": 1139.611699998568
+      }
+    },
+    "language_failure_rate": {
+      "vi": 0.0,
+      "ne": 0.0,
+      "th": 0.0
+    },
+    "scenario": "C",
+    "devices": 30,
+    "managers": 1,
+    "playback": "instant",
+    "wall_seconds": 1.2986436999999569,
+    "peak_observed_rss_mb": 64.86328125,
+    "session_path": "C:\\Users\\admin\\Desktop\\Field_Voice\\outputs\\autonomous-verification\\benchmark\\C_09e0c8e7"
+  },
+  {
+    "mode": "mock",
+    "accepted": 100,
+    "completed": 100,
+    "success_rate": 1.0,
+    "input_loss": 0,
+    "sequence_duplicates": 0,
+    "order_violations": 0,
+    "same_device_overlaps": 0,
+    "wrong_language_or_missing_files": 0,
+    "queue_high_water": {
+      "input": 97,
+      "speaker_00": 7,
+      "speaker_01": 7,
+      "speaker_02": 5,
+      "speaker_03": 7,
+      "speaker_04": 5,
+      "speaker_05": 6,
+      "speaker_06": 7,
+      "speaker_07": 7,
+      "speaker_08": 7,
+      "speaker_09": 6,
+      "speaker_10": 8,
+      "speaker_11": 6,
+      "speaker_12": 6,
+      "speaker_13": 5,
+      "speaker_14": 6,
+      "speaker_15": 5,
+      "speaker_16": 5,
+      "speaker_17": 7,
+      "speaker_18": 6,
+      "speaker_19": 7,
+      "speaker_20": 6,
+      "speaker_21": 7,
+      "speaker_22": 6,
+      "speaker_23": 6,
+      "speaker_24": 6,
+      "speaker_25": 8,
+      "speaker_26": 7,
+      "speaker_27": 6,
+      "speaker_28": 5,
+      "speaker_29": 5
+    },
+    "unfinished_workers": 0,
+    "latency_ms": {
+      "count": 100,
+      "mean": 608.4127649999937,
+      "median": 606.9907999999486,
+      "p95": 1163.8195749994338,
+      "max": 1209.5415999992838
+    },
+    "stage_latency_ms": {
+      "input_queue": {
+        "count": 100,
+        "mean": 508.14976999992723,
+        "median": 495.18484999953216,
+        "p95": 1025.5191599991122,
+        "max": 1091.2201999999525
+      },
+      "stt": {
+        "count": 0,
+        "mean": 0,
+        "median": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "noise_reduction": {
+        "count": 0,
+        "mean": 0,
+        "median": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "correction": {
+        "count": 100,
+        "mean": 0.015838000017538434,
+        "median": 0.015049999092298094,
+        "p95": 0.022619999344897224,
+        "max": 0.029499999072868377
+      },
+      "translation": {
+        "count": 300,
+        "mean": 1.1803326666813518,
+        "median": 0.432849999924656,
+        "p95": 3.5509250003087813,
+        "max": 4.113599999982398
+      },
+      "tts": {
+        "count": 300,
+        "mean": 26.26185100007812,
+        "median": 26.30955000040558,
+        "p95": 37.23133499961477,
+        "max": 47.959700001229066
+      },
+      "reorder": {
+        "count": 300,
+        "mean": 0.47275433331378736,
+        "median": 0.37135000002308516,
+        "p95": 1.2486000007811529,
+        "max": 1.9049999991693767
+      },
+      "output_queue": {
+        "count": 3000,
+        "mean": 42.4038530000095,
+        "median": 41.001499999765656,
+        "p95": 76.88537499971058,
+        "max": 103.53369999938877
+      },
+      "playback": {
+        "count": 3000,
+        "mean": 11.924504400008422,
+        "median": 11.523699999088421,
+        "p95": 16.423509999094673,
+        "max": 30.99130000009609
+      },
+      "input_end_to_playback_start": {
+        "count": 3000,
+        "mean": 579.3923443000185,
+        "median": 578.5995500000354,
+        "p95": 1140.0853150005787,
+        "max": 1206.0269999983575
+      }
+    },
+    "language_failure_rate": {
+      "vi": 0.0,
+      "ne": 0.0,
+      "th": 0.0
+    },
+    "scenario": "D",
+    "devices": 30,
+    "managers": 3,
+    "playback": "instant",
+    "wall_seconds": 1.4527013000006264,
+    "peak_observed_rss_mb": 74.2890625,
+    "session_path": "C:\\Users\\admin\\Desktop\\Field_Voice\\outputs\\autonomous-verification\\benchmark\\D_e830560e"
+  },
+  {
+    "mode": "mock",
+    "accepted": 10,
+    "completed": 10,
+    "success_rate": 1.0,
+    "input_loss": 0,
+    "sequence_duplicates": 0,
+    "order_violations": 0,
+    "same_device_overlaps": 0,
+    "wrong_language_or_missing_files": 0,
+    "queue_high_water": {
+      "input": 7,
+      "speaker_00": 9,
+      "speaker_01": 9,
+      "speaker_02": 9
+    },
+    "unfinished_workers": 0,
+    "latency_ms": {
+      "count": 10,
+      "mean": 245.3697299999476,
+      "median": 237.6720000002024,
+      "p95": 431.7305549997399,
+      "max": 445.4745000002731
+    },
+    "stage_latency_ms": {
+      "input_queue": {
+        "count": 10,
+        "mean": 10.019810000085272,
+        "median": 10.141400000065914,
+        "p95": 21.520094999777935,
+        "max": 22.51590000014403
+      },
+      "stt": {
+        "count": 0,
+        "mean": 0,
+        "median": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "noise_reduction": {
+        "count": 0,
+        "mean": 0,
+        "median": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "correction": {
+        "count": 10,
+        "mean": 0.011220000124012586,
+        "median": 0.011949999134230893,
+        "p95": 0.01447000049665803,
+        "max": 0.015100000382517464
+      },
+      "translation": {
+        "count": 30,
+        "mean": 0.25407333347781486,
+        "median": 0.13425000088318484,
+        "p95": 0.6920599997101817,
+        "max": 0.7125000011001248
+      },
+      "tts": {
+        "count": 30,
+        "mean": 7.466036666604244,
+        "median": 7.660950000172306,
+        "p95": 9.144499999547405,
+        "max": 10.480199998710304
+      },
+      "reorder": {
+        "count": 30,
+        "mean": 0.0378733332278595,
+        "median": 0.03544999981386354,
+        "p95": 0.04742999981317553,
+        "max": 0.09399999908055179
+      },
+      "output_queue": {
+        "count": 30,
+        "mean": 183.09635666652562,
+        "median": 181.0597499998039,
+        "p95": 383.71240999986185,
+        "max": 385.2421999999933
+      },
+      "playback": {
+        "count": 30,
+        "mean": 44.11888000001151,
+        "median": 45.803399999385874,
+        "p95": 59.39181499979895,
+        "max": 59.830099999089725
+      },
+      "input_end_to_playback_start": {
+        "count": 30,
+        "mean": 201.01656000018315,
+        "median": 199.33494999986578,
+        "p95": 414.7588750012801,
+        "max": 414.8278000011487
+      }
+    },
+    "language_failure_rate": {
+      "vi": 0.0,
+      "ne": 0.0,
+      "th": 0.0
+    },
+    "scenario": "TIMED",
+    "devices": 3,
+    "managers": 1,
+    "playback": "timed",
+    "wall_seconds": 0.48764200000005076,
+    "peak_observed_rss_mb": 82.4921875,
+    "session_path": "C:\\Users\\admin\\Desktop\\Field_Voice\\outputs\\autonomous-verification\\benchmark\\TIMED_af3add77"
+  }
+]
