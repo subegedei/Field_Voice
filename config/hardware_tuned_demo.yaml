@@ -1,0 +1,11 @@
+# Assign three physical outputs in the device tab and save the mapped profile.
+app: {mode: hardware_demo}
+stt:
+  local_files_only: true
+devices:
+  - {device_id: speaker_01, language: vi, output_type: real, device_name: CONFIGURE_ME_A, host_api: Windows WASAPI}
+  - {device_id: speaker_02, language: th, output_type: real, device_name: CONFIGURE_ME_B, host_api: Windows WASAPI}
+  - {device_id: speaker_03, language: ne, output_type: real, device_name: CONFIGURE_ME_C, host_api: Windows WASAPI}
+languages:
+  voices:
+    th: th-TH-NiwatNeural

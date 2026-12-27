@@ -1,5 +1,7 @@
 # 설치 및 배포
 
+수신자 이름·언어 등록, 체크 전송, 전체 긴급 경보와 설정 저장/재실행은 [사용 안내](RECIPIENTS_AND_ALERTS.md)를 참고합니다.
+
 대상: Windows, Python 3.11 권장(패키지 허용 범위 3.11~3.13). 개발·자동 검증 환경은 Python 3.11.15입니다.
 현재 컴퓨터의 기존 가상환경·모델·API 설정은 유지했습니다. 실행만 하려면 프로젝트 폴더에서:
 
@@ -43,3 +45,5 @@ Python -I에서 설치 위치와 내장 리소스를 확인하고 FULL_MOCK 예�
 
 사용자 용어 원본/학습 후보가 있는 data 폴더는 배포본에서 제외됩니다. wheel에는 config/field_glossary.json의 좁은 범위 참고 사전만 내장됩니다.
 소스 작업 폴더의 데이터 정제 명령을 재현하려면 data/glossary를 별도로 보존해야 합니다.
+
+GPU 학습 환경은 training/.venv에 별도로 준비했습니다. 앱 실행용 .venv와 구분하며 [GPU_TRAINING.md](GPU_TRAINING.md)의 명령을 사용합니다.

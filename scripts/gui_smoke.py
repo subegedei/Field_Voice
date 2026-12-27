@@ -29,11 +29,14 @@ def main() -> None:
     asyncio.set_event_loop(loop)
     settings = load_settings(mode="full_mock")
     settings.simulation.playback_mode = "instant"
+    for device, name in zip(settings.devices, ["응우옌", "솜차이", "라메시"], strict=True):
+        device.display_name = name
     window = MainWindow(settings)
     window.show()
 
     async def exercise() -> None:
         await window.start()
+        window.check_all_recipients(True)
         window.text.setPlainText("안전모를 착용해 주세요.")
         await window.submit_text()
         await window.pipeline.wait_idle(10)

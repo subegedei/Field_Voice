@@ -16,18 +16,21 @@ class RealAudioOutput:
         self.device = None
         self.stop_flag = threading.Event()
         self.lock = threading.Lock()
+        self.pending_play: asyncio.Task | None = None
+        self.channels = 1
 
     def _open(self) -> None:
         import sounddevice as sd
 
         with self.lock:
             self.device = resolve_device(self.name, self.host_api)
+            self.channels = min(2, getattr(self.device, "output_channels", 1))
             if self.stream is not None:
                 self.stream.close()
             self.stream = sd.OutputStream(
                 device=self.device.index,
                 samplerate=self.device.sample_rate,
-                channels=1,
+                channels=self.channels,
                 dtype="float32",
             )
             self.stream.start()
@@ -37,11 +40,14 @@ class RealAudioOutput:
 
     def _play(self, path: Path) -> None:
         with self.lock:
-            if self.stream is None or not self.stream.active:
+            if self.stop_flag.is_set():
+                raise DeviceError("Playback stopped before native start")
+            if self.stream is None:
                 raise DeviceError("Audio stream not open")
-            self.stop_flag.clear()
+            if not self.stream.active:
+                self.stream.start()
             data, rate = read_wav(path, max_seconds=600)
-            samples = convert(data, rate, int(self.device.sample_rate))
+            samples = convert(data, rate, int(self.device.sample_rate), self.channels)
             for offset in range(0, len(samples), 512):
                 if self.stop_flag.is_set():
                     raise DeviceError("Playback stopped")
@@ -52,7 +58,22 @@ class RealAudioOutput:
             self.stream.start()
 
     async def play(self, audio_path: Path) -> None:
-        await asyncio.to_thread(self._play, audio_path)
+        if self.pending_play is not None and not self.pending_play.done():
+            raise DeviceError("Previous native playback has not stopped")
+        self.stop_flag.clear()
+        task = asyncio.create_task(asyncio.to_thread(self._play, audio_path))
+        self.pending_play = task
+        # Retrieve a late driver exception even if cancellation cleanup times out.
+        task.add_done_callback(lambda t: None if t.cancelled() else t.exception())
+        try:
+            await asyncio.shield(task)
+        except asyncio.CancelledError:
+            try:
+                await asyncio.wait_for(self.stop(), 3)
+                await asyncio.wait_for(asyncio.shield(task), 3)
+            except (Exception, asyncio.CancelledError):
+                pass
+            raise
 
     async def stop(self) -> None:
         self.stop_flag.set()

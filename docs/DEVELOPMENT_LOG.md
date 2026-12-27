@@ -265,3 +265,165 @@ Mock 파일과 명시 보관 세션의 자동 장기 삭제는 아직 구현하�
 - .gitignore에 사용자 data/신청서 및 환경 키 변형/개인 키 제외를 보완. 코드·설정·fixture·기술 문서 129개를 stage. 실제 .env·모델·출력·원본 데이터·신청서는 로컬에 보존.
 - staged 파일의 비밀값 패턴과 제외 경로 검사 통과. Ruff check/format --check src/tests/scripts 66 files 통과. 제품 코드는 변경하지 않았으므로 전체 테스트는 재실행하지 않음(최근 전체 검증 160 passed는 기존 기록).
 - 로컬 커밋 이후 푸시는 정확한 원격 저장소 URL을 확인하면 진행. 원격 인증·푸시 성공으로 보고하지 않음.
+
+## 2026-12-21 GPU1~GPU2 — 학습 환경 격리 준비
+
+- 사용자 요청에 따라 GPU_TRAINING_PLAN.md 작성. NVIDIA RTX 5050, VRAM 8151MiB, 드라이버 610.88 확인. NVIDIA 공식 compute capability 12.0 목록과 PyTorch 공식 2.11.0 CUDA12.8 wheel 제공을 확인.
+- 기존 앱 패키지 목록과 pyproject.toml/uv.lock/.venv pyvenv.cfg/.env/기본·방언 설정의 SHA256만 outputs/gpu-setup/app-before.json에 보존. 비밀값 출력/저장 없음.
+- training/pyproject.toml과 독립 uv.lock 생성. 기존 Python 3.11.15를 기반으로 training/.venv 생성. 공식 CUDA 인덱스의 torch==2.11.0+cu128과 별도 Whisper/LoRA/데이터 도구 설치 진행.
+- 실제 명령: `uv --cache-dir .uv-cache lock --project training --python .venv/Scripts/python.exe`, `UV_PROJECT_ENVIRONMENT=<project>/training/.venv uv --cache-dir .uv-cache sync --locked --project training --python <app-python>`.
+- setup_training.ps1은 환경 변수 원래 값 복원을 보장. verify_training_gpu.py는 잘못된 앱 환경 실행을 거부하는 동작을 확인(outputs/gpu-setup/wrong-environment-rejected.json).
+- 정적/포맷 검사 67 files 통과. 설치 중 앱 패키지/설정/잠금 해시 동일 확인. 아직 실제 GPU 연산 성공으로 보고하지 않음. 다음 GPU3 실제 연산 검증.
+
+## 2026-12-21 GPU3~GPU4 — 실제 연산 및 앱 보존 완료
+
+- CUDA PyTorch 다운로드/설치 완료: 준비 약 5분34초, 설치 약 13초. torch 2.11.0+cu128, Transformers 4.57.6, PEFT 0.18.1, Accelerate 1.16.0, Datasets 3.6.0. 독립 Windows 환경 74개 패키지 설치.
+- `uv --cache-dir .uv-cache pip check --python training/.venv/Scripts/python.exe`: 전체 호환성 통과.
+- `training/.venv/Scripts/python.exe scripts/verify_training_gpu.py --output outputs/gpu-setup/gpu-verification.json`: PASS. GPU RTX 5050/sm_120, CUDA12.8 실제 행렬 곱셈/작은 무작위 Whisper+LoRA FP16 역전파/유한 gradient/48kHz→16kHz 로컬 decode 통과. peak Torch 할당 18456064 bytes. optimizer steps=0, 사용자 모델 로드/가중치 다운로드 없음.
+- `scripts/setup_training.ps1 -Offline`: 캐시만 사용한 설치 검증과 GPU 검증 PASS. 호출자 UV_PROJECT_ENVIRONMENT를 앱 .venv로 설정한 상태에서 실행한 뒤 값 복원 확인. UV_PYTHON_INSTALL_DIR도 원복 확인.
+- `app-before.json`과 설치 후 `app-after.json`의 패키지 목록/핵심 설정/루트 pyproject 및 uv.lock/.env/pyvenv.cfg SHA256 완전 동일. .env 비밀값은 보고서/로그에 기록하지 않음. 앱은 기존 CPU torch 유지.
+- `app-python -m pytest -q -m "not hardware" --basetemp=outputs/gpu-setup/app-test-temp --junitxml=outputs/gpu-setup/app-tests.xml`: 160 passed, 4 deselected, 11.54초.
+- `app-python scripts/gui_smoke.py --output outputs/gpu-setup/app-gui.png`: 정상·부분 실패·종료 PASS. PNG 시각 확인. 물리 오디오/외부 API 호출 없음.
+- GPU_TRAINING.md/PLAN/독립 training pyproject·lock/재현 PS1·검증 스크립트 작성. 검증 결과를 docs/validation/training-gpu-verification.json에 원본 해시와 함께 보존. 실제 전체 모델 학습 성능/메모리/정확도는 미검증.
+
+
+## REC1~REC4 — 수신자 등록·선택 전송·전체 긴급 경보
+
+- 사용자 승인 범위: 기기별 이름/언어 등록, 체크된 사람만 전송, 전체 선택/전체 긴급 경보. 모델 튜닝/실제 오디오 재생/API 호출/장비 구매는 하지 않음.
+- 작업 순서: ID 기반 대상 스냅샷 → GUI 등록/체크 → 로컬 경보 단일 Worker 선점 → 자동 시험/화면 확인 → 장비 대안 조사/문서화.
+- DeviceConfig.display_name 추가, 최대 장치 64개 제한. 실행 중 유휴 상태에서 등록 가능. 실제 모드는 명시적 물리 매핑을 요구하고 중복 매핑/등록 실패를 숨기지 않음. 설정 저장/재실행 방법은 RECIPIENTS_AND_ALERTS.md.
+- 텍스트/WAV/PTT/예제 입력의 선택 대상 고정. GUI 초기 체크는 비워 둠. 같은 언어라도 미선택 장치에는 전달하지 않음. 번역/TTS는 선택 언어당 한 번만 생성.
+- 전체 긴급 경보는 선택과 무관한 모든 등록 장치 대상. 시작 시 별도 스레드에서 1.2초 로컬 테스트 톤 생성. AI/네트워크 우회, 진행/대기 일반 지시 취소와 이벤트 기록, 녹음 중 경보 발생 시 해당 녹음의 후속 접수 차단.
+- 장치별 단일 출력 Worker에서 경보 우선 처리. 경보 중복 접수/신규 일반 지시 거부, 장치별 경보 큐 1개·TTL 10초·이력 최대100개. 장치 단절/만료/종료 취소를 화면과 로그로 표시.
+- 일반 GUI 작업 최대32개와 경보용 예약 슬롯1개. 실제 출력에서 취소된 native 재생의 종료를 제한된 시간 동안 기다리고 미종료 상태의 새 재생은 거부. 기본 샘플레이트·최대2채널 복제로 Bluetooth/USB 오디오 형식을 대응(실물 미검증).
+- 기존 코드 호환 시험: `.venv/Scripts/python.exe -m pytest -q -m "not hardware" --basetemp=outputs/recipient-baseline`: 160 passed, 4 deselected, 12.50초.
+- 신규 수신자/경보 통합 시험 최초9개 통과. GUI/만료/native 취소·재생 재개 등 추가 후 전체 비장비 시험: `.venv/Scripts/python.exe -m pytest -q -m "not hardware" --basetemp=outputs/recipient-final --junitxml=outputs/recipient-final-tests.xml`: 174 passed, 4 deselected, 9.95초.
+- `.venv/Scripts/python.exe -m ruff check src scripts/gui_smoke.py tests`: All checks passed. `ruff format --check src scripts/gui_smoke.py tests`: 58 files already formatted.
+- `.venv/Scripts/python.exe scripts/gui_smoke.py --output outputs/recipients-gui.png`: GUI smoke passed. 이름·언어·체크박스·전체 선택/해제·긴급 경보·장치 등록/매핑/설정 저장 화면 PNG 시각 확인. 오프스크린 Mock 검증이며 Bluetooth/마이크 검증 아님.
+- 신규 안내 docs/RECIPIENTS_AND_ALERTS.md 작성, INSTALL/LIMITATIONS에 연결/출력 형식/긴급 경보 한계 반영.
+- 장비 대안: 공식 제조사에서 USB 오디오 장치로 동작하는 Avantree DG80 계열 확인. 쿠팡 DG80-Gaming BTDG-80-G1 상세에 50,410원/무료배송/1월14일 도착 예정/반품비50,400원 표시 확인. 3개151,230원으로 기존5만원 초과. 여러 대+노트북+추천 스피커의 호환성은 검증하지 않음. 구매/결제 없음.
+
+
+## DATA-RENAME — 휴대폰 녹음 108개 이름 정리
+
+- 사용자 제공 ZIP을 읽기만 하고 data/glossary/recordings/20261227_phone_01/originals에 108개 M4A 원본을 보존.
+- 이름 지정12개와 번호 파일96개 확인. ZIP 내부 나열 순서는 무작위라 파일명의 숫자 순서를 사용.
+- 로컬 방언 Whisper CPU INT8로 번호파일96개를 대조하는 ASR 초안 생성. 외부 API/학습/재인코딩 없음.
+- 순서 정렬 결과 문장표111개 중 CON-FIN-018_01(히야게), MFG-MGT-001_01(로트), MFG-MGT-015_01(다대)를 누락 후보로 표시. 이 세 자리는 빈 순번으로 두고 뒤 파일을 잘못 당겨 붙이지 않음.
+- renamed에 순번_문장ID_용어.m4a 108개 생성. 원본/사본/최종ZIP에 대해 각 파일 SHA256 동일 검증. ZIP CRC 검사 통과, 원본108개/대상108개/유일한 원본 대응108개 확인.
+- outputs/recordings/FieldVoice_녹음_이름정리_108개.zip 생성. 파일명 변경표·누락후보 문장·안내문 포함. 예상 읽기와 전사 정답을 구분하고 transcript_reviewed/training_ready는 false로 기록.
+- 추가 사용자 요청: 김해시/와우/내일수령. 쿠팡 국내배송 후보 SP-KN330 8,900원, IN-U71CW 4,300원, BS07 6,630원 확인. 제품상세는 12/28 내일 도착을 서울·경기 기준으로 표시하므로 김해 주소의 도착 확정으로 보고하지 않음.
+- SP-KN330의 제조사 상세이미지에서 USB 전원+PC AUX 음성 입력/TX 송신 방식 확인. USB 오디오 장치라고 잘못 분류하지 않음. 내장BT출력1개+TX2개+USB사운드1개+BS07스피커3개=41,990원(기존충전기사용, 상품금액). 내장BT출력을 모두분리하는 TX3개+USB사운드2개+BS07스피커3개=55,190원. 두 구성 모두 물리호환 미검증. 구매/개인주소입력/계정변경 없음.
+
+
+## FieldVoice 현장 용어 Whisper 파인튜닝
+
+- 최신 사용자 요청으로 보류 해제. `training/prepare_field_recordings.py`로 수정된 111개 ZIP의 순번·ID를 대조하고 16kHz 모노 WAV를 `data/glossary/fieldvoice_phone_111`에 저장. 학습77·검증16·최종평가18, 총609.8초. 용어별 분할, 문장표 기반 전사 후보를 사용하고 인간 검수 완료로 표시하지 않음.
+- `training/.venv/Scripts/python.exe training/finetune_field_whisper.py models/source/whisper-small-dialect-ko data/glossary/fieldvoice_phone_111 models/training_runs/fieldvoice-phone111` 성공. 로컬 RTX5050, decoder LoRA 589,824 파라미터, 5회 반복과 optimizer 100회, 검증 최저 손실 0.15018의 4회차 병합.
+- 앱 환경의 `ct2-transformers-converter`에 `HF_HUB_OFFLINE=1`, `--quantization int8 --copy_files tokenizer.json preprocessor_config.json`로 변환 성공. tokenizer 및 vocabulary 바이트 동일, 기반 가중치 해시 일치 및 튜닝한 model.bin 해시 변경 확인.
+- `training/evaluate_field_whisper.py`로 홀드아웃 18개 비교. 기존 27/277(9.75%) → 신규 21/277(7.58%) 글자 오류, 목표 용어 일치 5→9건. 합성 업무지시 2건의 결과는 동일했고 기존 오인식이 남음.
+- `scripts/run_tuned.ps1 -FieldVoiceArgs @('--doctor')`는 새 CPU INT8 모델을 선택하고 준비 검사 통과. 앱 WhisperProvider와 기존 용어 힌트 경로에서 평가 WAV 한 건 인식 성공. 닫힌 로컬 평가이며 원격 요청과 물리 장치 검증 없음.
+- 재현 스크립트 3개와 실행 프로필 및 사용 문서 FIELD_WHISPER_FINETUNE.md 추가. 녹음과 가중치는 기존 Git 제외 경로를 사용.
+
+
+## 새 업무 지시 녹음 A/B 시험
+
+- 0_Test4_261227.zip의 M4A 4건을 16kHz WAV로 변환. 기존/튜닝 CPU INT8 모델을 앱 WhisperProvider 동일 조건으로 비교. 예상 읽기 대비 정규화 글자 편집 거리 기존 9/76, 튜닝 8/76. 세부 결과는 outputs/recordings/fieldvoice_test4/인식_비교.md.
+- 기존 경로에서 4건의 번역 단계는 TransientProviderError로 실패. 녹음 전사를 외부 번역 및 음성 합성 서비스로 보낼 재시도는 자동 검토에서 구체적 전송 동의가 필요하다는 이유로 차단.
+- 녹음과 별개의 공개 예문으로 세 언어 번역 성공. 최초 설정에서 Edge TTS 네팔어 성공, 베트남어와 태국어 실패. 실물 재생 시험 범위 제외.
+- 공개 예문에서 베트남어 NamMinh와 태국어 Niwat 음성으로 개별 합성 재시도 성공. WAV 3건을 로드해 길이·신호 확인 후 예문_3개_언어에 복사. 앱 기본 음성 설정은 수정하지 않음.
+
+
+## 휴대폰 녹음 기반 추가 학습
+
+- 첫 LoRA 어댑터를 이어서 학습. 기존 학습 세트의 77개에 95% 또는 105% 길이와 23 dB 가우스 잡음을 적용한 샘플을 하나씩 추가했다. 검증16·평가18·신규 업무지시4는 증강 및 학습에서 제외.
+- 실행은 `training/finetune_field_whisper.py ... --epochs 3 --learning-rate 0.00008 --resume-adapter models/training_runs/fieldvoice-phone111/adapter --augment`와 로컬 INT8 변환. RTX 5050 optimizer 117회, 최저 검증 손실 0.147460의 2회차 선택.
+- `training/evaluate_field_whisper.py`로 평가18개 비교. 첫 튜닝 21/277 글자 오류와 용어 9/18에서 추가 학습 27/277 및 6/18로 악화. 앱 WhisperProvider로 신규 지시 4개의 재인식 결과는 처음 튜닝과 동일. 첫 튜닝을 시연 설정에 유지.
+- 추가 학습 결과는 models/training_runs/fieldvoice-phone111-augmented에 저장. 이어서 개선하려면 실제 업무 문장과 새 화자의 녹음으로 데이터를 보완해야 한다.
+- 사용자 승인 후 녹음 4건의 기존 번역 및 TTS 경로 실행. 번역 12/12, 최초 가상 출력 9/12, Edge 대체 음성 및 개별 재시도 포함 최종 WAV 10/12. 2번·3번 베트남어는 연결 종료 또는 시간초과. WAV 파형과 ZIP 무결성 확인. 원본 녹음은 로컬에서 인식했고 블루투스 실물 출력은 별도.
+
+
+## 실제 업무 지시 22개 파일명 정리와 혼합 추가 학습
+
+- 사용자 ZIP 97~118번, 22개를 숫자순 정리. 97~114는 train01~train18. 뒤 네 녹음은 음성 내용 대조 후 eval01·02·05·06으로 이름 지정. eval03·04는 미수신. 기존 녹음 원본과 새 ZIP 파일의 SHA256 및 ZIP 무결성 검증.
+- 새 업무 지시 18개를 기존 학습 77개와 섞고 새 문장을 학습 중 3회씩 반영해 에폭당 131개 입력. 기존 용어 검증16·평가18 및 새 지시 평가4는 학습에서 제외. 사용자가 지정한 읽기 문장을 전사 후보로 사용.
+- `training/finetune_field_whisper.py ... --epochs 4 --learning-rate 0.00015 --resume-adapter models/training_runs/fieldvoice-phone111/adapter` 성공. RTX 5050, 132회 갱신, 4회차 검증 손실 0.14292. CT2 INT8 변환 후 기존 토크나이저 해시 동일 및 가중치 해시 변경 검증.
+- `training/evaluate_field_whisper.py`로 기존 용어 평가18개 비교. 글자 오류 21/277 → 13/277, 목표 용어 일치 9/18 → 11/18. 앱 WhisperProvider로 실제 지시 평가4개를 비교한 결과 글자 오류 18/90 → 19/90, 주요 표현 일치 9/11로 동일. 빠레트 오인식이 남아 시연 실행 옵션은 첫 튜닝 모델을 유지.
+- 새 모델, 평가 상세와 provenance 저장. 이번 작업에서 번역·음성 합성 호출은 실행하지 않음.
+
+## 추가 업무 지시 30개 녹음 정리
+
+- 앱 환경의 `.\.venv\Scripts\python.exe -X utf8 -u -`에서 ZIP 번호를 확인하고 `faster_whisper.audio.decode_audio`와 `soundfile.write`로 원본 120~149번을 `data/glossary/fieldvoice_work_commands_30`의 train01~train30에 연결했다. 30개 모두 디코딩 성공, 총 174.5초, WAV는 16 kHz 모노 PCM16이다.
+- 동일한 Python 환경에서 이름 정리 ZIP의 무결성 검사와 원본 바이트·SHA-256 대조를 실행해 30개 모두 일치했다.
+- `WhisperProvider` CPU와 phone111 모델로 30개를 로컬 전사했다. 문장 배열은 읽기 목록과 일치하며 인식 결과는 `alignment_check.json`에 저장했다. 기준 문구는 읽기 목록에서 가져왔으며 실제 발화의 수동 전사 대조는 미실시다.
+- 이번 30개는 학습용으로 표시했다. 별도 평가용 8개 녹음과 신규 학습 결과는 이번 단계에 포함되지 않는다.
+
+## 업무 지시 30개 추가 학습 및 별도 평가 8개
+
+- 앱 Python에서 ZIP 무결성 확인, 150~157번을 eval01~eval08로 정렬 및 16 kHz WAV 변환. 평가 8개는 학습/체크포인트 선택에서 제외. 학습·검증 데이터와 동일한 정규화 기준 문구, 원본 해시, WAV 해시가 없는지 검사. 기준 문구는 읽기 목록이며 수동 전사 대조는 미실시.
+- 기존 용어 77개, 이전 지시 18개, 신규 지시 30개를 학습에 사용. 지시 묶음별 2회/3회 반영으로 에폭당 203개 입력. 기존 검증 16개 유지.
+- `training/.venv/Scripts/python.exe training/finetune_field_whisper.py models/source/whisper-small-dialect-ko data/glossary/fieldvoice_work_mixed_125 models/training_runs/fieldvoice-work-mixed125 --epochs 4 --learning-rate 0.00012 --resume-adapter models/training_runs/fieldvoice-phone111/adapter` 성공. RTX 5050 갱신 204회, 검증 손실 0.148213의 1회차 선택.
+- `HF_HUB_OFFLINE=1`에서 앱 `ct2-transformers-converter`로 INT8 변환 성공. 기존 모델과 토크나이저 및 어휘 해시 일치, 가중치 해시 변경 확인.
+- 앱 Python으로 `outputs/recordings/evaluate_work_eval_08.py dialect current previous_candidate`과 `evaluate_work_eval_08.py new_candidate` 실행 성공. 신규 8건 CER은 21/216, 21/216, 17/216, 17/216 순. 주요 표현 일치 23/33, 23/33, 25/33, 24/33. 기존 4건 CER은 17/90, 18/90, 19/90, 16/90.
+- 신규 후보에서 4번 표시선 인식이 복원됐으나 2번 수량의 오인식이 남아 시연 기본 모델은 유지. 비교 상세는 outputs/recordings/FieldVoice_업무지시_검증8개_비교.md.
+
+## 반복 오인식 문장 30개 추가 학습
+
+- `outputs/recordings/prepare_work_targeted_30.py`로 ZIP의 무번호 파일을 train01, 숫자 2~30을 train02~train30에 매칭했다. 정리 ZIP의 무결성과 원본 M4A 바이트 대조 통과. 총 152.8초 WAV로 변환하고 기존 모델 로컬 전사로 순서를 대조했다. 문장표를 기준으로 사용했고 수동 전사 대조는 미실시다.
+- `outputs/recordings/build_work_targeted_155.py`로 학습 155개, 체크포인트 검증 16개를 구성했다. 추가 30개는 에폭당 세 번 반영. 별도 평가 파일과 학습·검증 사이의 동일 문구 및 WAV 해시 중복 검사 통과.
+- `training/.venv/Scripts/python.exe training/finetune_field_whisper.py models/source/whisper-small-dialect-ko data/glossary/fieldvoice_work_mixed_155 models/training_runs/fieldvoice-work-targeted155 --epochs 3 --learning-rate 0.00008 --resume-adapter models/training_runs/fieldvoice-work-mixed125/adapter` 성공. RTX 5050에서 222회 갱신했고 검증 손실 0.152901의 2회차를 선택했다.
+- 로컬 `ct2-transformers-converter`로 INT8 변환 성공. 직전 모델과 토크나이저 및 어휘 해시가 같고 모델 가중치가 바뀌었다. 새 모델을 지정한 `python -m fieldvoice --config config/dialect_tuned.yaml --doctor` 성공.
+- `outputs/recordings/evaluate_work_targeted_30.py targeted_candidate` 성공. 이전 검증 8개에서 직전 모델 17/216(7.87%)에서 새 모델 7/216(3.24%), 주요 표현 24/33에서 30/33. 이전 회귀 검증 4개는 16/90에서 14/90(15.56%). 검증 2번의 빠레트·네 장·한 장이 모두 복원되었고 6번의 구배 오인식은 남았다. 시연 기본 모델은 유지했다.
+
+## AI-Hub 경상도 방언 자료 확보 준비
+
+- AI-Hub 데이터셋 119의 파일 목록에서 라벨 ZIP 두 개(572701, 572713)와 원천 음성 ZIP의 개별 파일 키를 확인했다. 샘플은 로그인, 전체 자료는 계정의 다운로드 승인이 필요하다.
+- 로컬 Downloads/Sample.zip 목록과 JSON 구조 검사 결과 농림축산·어업 JSON/CSV만 있고 음성은 없었다. 데이터셋 119 학습에는 사용하지 않았다.
+- `training/scan_aihub_gyeongsang.py`를 작성했다. 앱 Python으로 합성 라벨 ZIP을 실행해 방언/표준어 병기 구분, 세 목표 표현과 변형 표기, 타임스탬프 유효성 처리를 확인했다. 실제 자료에서의 검색 및 추가 학습은 자료 확보 전이라 미실시다.
+
+## AI-Hub 외부 음성 자료 확보 진행
+
+- 데이터셋 119 신청 내역의 자동승인 확인. 개별 파일 키 572701과 572713을 내려받아 TAR 내 ZIP part0을 확인한 뒤 라벨 ZIP 2개를 확보했다. `training/scan_aihub_gyeongsang.py`로 학습 문서 7,699개와 검증 문서 843개를 검사했다. 주이소 계열 20, 빠레트 계열 38, 구배 표기 2개. 구배 두 건은 경사 의미가 아닌 전사 사례로 제외했다. New_Sample.zip은 WAV 15개와 라벨 15개가 있었으며 세 표현 검색 결과는 모두 0건이었다.
+- 동일 검증 묶음의 원천 음성 파일 키 572714를 요청했다. 완성된 TAR은 확보되지 않아 라벨과 원천 음성의 매칭 및 추가 튜닝은 미실시다.
+- 추가 조사로 AI-Hub 71417의 공사장 경장비·중장비 및 공장기계음 환경의 한국어 WAV와 SRT를 확인했다. 학습 라벨 키 495066~495068과 검증 음성 키 495078~495080을 확인했다. 71405(다화자·차량 소음 명령어), 71517(중·노년층 경상도·강원도 발화), 568(일반 소음 한국어), 71376(현장 배경 소음)도 공식 자료를 확인하고 경량 샘플을 요청했다.
+
+## AI-Hub 현장 음성 검색과 경상도 1차 추가 학습
+
+- AI-Hub 마이페이지에서 568·71517·119 자동승인 확인. 승인된 극한 소음 환경 소리 데이터(71376)와 별개인 극한 소음 음성인식 데이터(71417)는 승인 목록에 나타나지 않았다.
+- 568 학습·검증 라벨을 각각 키 575094·575095로 다운로드했다. `training/scan_aihub_site_srt.py`로 공사장·공장 학습 SRT 7,890개와 검증 SRT 964개를 검색했다. 178개 자막 후보에서 안전모 6, 컨베이어 1, 단도리 2, 금형 1, 출입구 1, 입구 166. 파레트 1건은 색상 팔레트라 제외했다.
+- 71517 경상도 검증 라벨 3묶음을 받아 따로 검색했다. 주이소 7·입구 10·단도리 1. 원천 TAR 다운로드가 진행되는 동안 `training/extract_aihub_target_audio.py`로 완전히 수신된 ZIP 항목만 CRC-32 대조하고 타임스탬프로 잘랐다. 로컬 전사로 발화 정렬을 확인해 주이소 2개·입구 1개 사용, 전사 대조 오류가 큰 1개 제외. 119 및 568 원천 다운로드는 재시도 후 수신량이 멈췄으며 해당 자료는 학습 미반영.
+- 앞선 학습 155개에 AI-Hub 3개를 혼합했다. `training/finetune_field_whisper.py ... --epochs 2 --learning-rate 0.00005 --resume-adapter models/training_runs/fieldvoice-work-targeted155/adapter`를 RTX 5050에서 완료. 로컬 INT8 변환, 토크나이저·어휘 해시 일치 및 가중치 변경 확인.
+- `outputs/recordings/evaluate_field_aihub.py aihub_candidate`로 확인. 검증 8개 7/216(3.24%), 표현 30/33, 이전 검증 4개 14/90(15.56%). 직전 후보와 점수가 같아 시연 기본 모델 유지. 출처와 비교 결과는 모델 provenance.json과 outputs/recordings/FieldVoice_AIHub_1차_추가학습.md에 기록했다.
+
+## AI-Hub 71417 승인 확인 및 2차 추가 학습
+
+- 71417 「극한 소음 음성인식 데이터」의 자동승인을 확인했다. 공사장 경장비, 공사장 중장비, 공장기계음의 학습 라벨 3개와 경장비 검증 라벨 1개를 확보했고 `training/scan_aihub_site_srt.py --dataset 71417`로 SRT 9,300개를 검색했다. 팔레트 계열 18건 및 지게차 15건은 상하차·포크 작업 맥락을 확인했다. 구배 1건(야구배트), 금형 1건(벌금형)은 부분 문자열 오탐이었다. 원천 495053 및 495056 전송 요청과 수신 파일 확인을 실행했다. 일치 WAV는 이번 점검 시점에 미확보다.
+- 중단됐던 119·71517 원천 다운로드 수신량 증가를 확인했다. `training/extract_aihub_target_audio.py`로 CRC 일치하는 WAV를 절단하고 로컬 전사 검토를 통과한 71517의 신규 4개를 선별했다. 1차 학습에 썼던 3개를 포함해 71517 주이소 4개·입구 3개, 총 외부 7개를 기존 학습 155개에 혼합했다. 119의 검증 매치 음성과 71417·568의 목표 발화는 포함되지 않았다.
+- `training/finetune_field_whisper.py ... --epochs 2 --learning-rate 0.00005 --resume-adapter models/training_runs/fieldvoice-work-aihub/adapter`로 GPU 학습, CT2 INT8 변환, 토크나이저 일치 및 가중치 변경 검증을 완료했다. 앱 WhisperProvider로 검증 8개 CER 7/216→8/216, 주요 표현 30/33→29/33. 이전 4개 CER 14/90으로 동일. 시연 기본 설정은 유지했다. 비교표는 outputs/recordings/FieldVoice_AIHub_2차_추가학습.md.
+
+## 71417 선별 목록과 원천 파일 점검
+
+- 데이터 이용이 가능한 SRT 후보 중 팔레트·지게차·금형을 실제 작업 맥락에서 말했고 28초 이하로 구간화할 수 있는 21개를 선별했다. WAV 기준 6개이고 일부 구간은 복수 용어를 포함한다. 로컬 목록은 data/glossary/aihub_71417/shortlisted_matches.jsonl.
+- 수신 중인 495053의 ZIP 항목을 확인한 결과 첫 항목은 02_08 유형이다. 선별한 주요 중장비 발화는 02_07 유형이어서 495052도 요청했다. 현장 음성은 완료 검증 전이므로 두 번째 학습에 반영되지 않았다.
+- 직전 모델 대비 2차 후보의 평가 3번에서 두 장이 부장으로 바뀌었다. 모델 기본값을 유지했다.
+
+## 71417 원천 파일 완료 대기
+
+- 다운로드 재개를 확인했다. 71417 선별 목록은 21개 구간, WAV 6개다. `training/wait_aihub_fieldvoice_audio.py`를 추가해 원천 파일 수신 상태와 CRC 검증된 발화를 60초 간격으로 확인한다. 목표 WAV 6개를 연결한 원천 TAR이 모두 완료되면 로컬 전사 대조, 중복 제거, LoRA 학습, CT2 INT8 변환, 기존 검증 세트 비교를 한 번 실행한다.
+- 부분 수신 파일은 완료 조건을 만족하지 않는지 합성 상태로 검증했다. 현재 추가로 대조한 경상도 음성은 최종 혼합 학습 대기 중이며 새 비교 결과는 아직 없다.
+
+- 71417 원천 파일 키 495052, 495053, 495054, 495056의 실제 수신 파일을 확인했다. 다운로드 완료 대기 실행에서 ZIP 항목 검사를 이어받을 수 있도록 오프셋 저장을 추가하고 분할 ZIP을 합성해 재개 동작을 확인했다.
+- 경상도 71517 검증 원천 세 묶음은 TAR 수신 완료. 추가 로컬 대조에서 경상도 발화 17개 중 15개가 글자 오류율 35% 이하였으며, 119 원천은 수신 중이다. 71417 후보 WAV 6개는 아직 미수신 상태다. 대기·학습·평가 실행은 계속 돌고 있고 다운로드 상태는 data/glossary/aihub_verified_candidates/pending_71417_progress.json에 기록한다.
+
+## 스피커 연결 전 시연 준비
+
+- `pytest -q -m 'not hardware'` 결과 174 passed, 4 deselected. `scripts/gui_smoke.py --output outputs/demo_ready/시연_화면.png`로 선택 전송 및 결과 화면 확인. 실제 장치 모드 `--doctor`에서 CPU 방언 모델·설정·의존성 점검 통과.
+- 로컬 WhisperProvider 테스트에서 설비·오른쪽·왼쪽·금지 지시 문장이 일치했다. 다른 휴대폰 녹음에서는 안전모가 안전물로 인식되었다. 아직 장치가 없는 상태에서 물리 경로를 시험하지 않았다.
+- 구체적인 사용자 동의 후 연습 문장 한 건을 실제 번역·TTS로 시험했다. 세 언어 번역 성공, 베트남어·네팔어 앱 WAV 생성 성공. 태국어 기본 음성은 TransientProviderError였고 같은 번역으로 Niwat 대체 음성 WAV 확인(3.91초). 같은 문장의 세 WAV를 로컬 재생용 ZIP으로 준비했다.
+- 기존 앱 기본 설정과 모델을 유지했다. 시연용 `outputs/demo_ready/production_demo.yaml`에 태국어 대체 음성을 지정했고 `--doctor` 통과. `outputs/demo_ready/내일_스피커_시연_체크리스트.md`에 장치 매핑, 개별·전체·PTT·경보 점검 절차를 정리했다.
+
+## 노트북 시연용 묶음
+
+- `scripts/package_demo.py --output outputs/demo_ready/FieldVoice_노트북_시연용.zip --samples outputs/demo_ready/3개_언어_WAV`로 로컬 ZIP 67개 항목, 약 207 MiB를 생성했다. ZIP 무결성 및 모델 가중치 해시 일치 확인.
+- 압축 해제한 별도 폴더에 `uv sync --locked --offline --no-dev --extra ai`로 새 환경을 만들었다. 기존 PC의 캐시를 사용했으며 의존성 57개 설치, 모의 WAV 세 언어 처리 성공. 모의 설정 값으로 실제 장치 모드 준비 검사, 압축 해제한 자체 모델로 한국어 WAV의 로컬 STT 성공.
+- `config/hardware_tuned_demo.yaml`과 `docs/DEMO_HANDOFF.md`를 추가했다. 앱 코드와 실행·패키징 파일을 버전 관리하고 ZIP·모델 가중치·녹음 원본·실제 API 키는 로컬에 둔다. ASUS 노트북의 최초 설치와 실제 장치 출력은 아직 확인하지 않았다.

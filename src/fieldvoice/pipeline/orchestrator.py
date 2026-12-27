@@ -8,7 +8,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import TypeVar
 
-from fieldvoice.audio.audio_converter import normalize_wav
+from fieldvoice.audio.audio_converter import normalize_wav, write_tone
 from fieldvoice.audio.noise_reduction import preprocess_wav
 from fieldvoice.core.exceptions import (
     FieldVoiceError,
@@ -19,12 +19,13 @@ from fieldvoice.core.exceptions import (
 from fieldvoice.core.interfaces import AudioOutput, STTProvider, TranslationProvider, TTSProvider
 from fieldvoice.core.models import (
     TERMINAL,
+    EmergencyAlert,
     Instruction,
     LanguageResult,
     PlaybackResult,
     Status,
 )
-from fieldvoice.core.settings import Settings
+from fieldvoice.core.settings import DeviceConfig, Settings
 from fieldvoice.monitoring.logger import EventLog
 from fieldvoice.pipeline.reorder_buffer import ReorderBuffer
 from fieldvoice.translation.terminology import Terminology
@@ -74,10 +75,19 @@ class Pipeline:
         self.stt_sem = asyncio.Semaphore(settings.queue.max_concurrent_stt)
         self.translation_sem = asyncio.Semaphore(settings.queue.max_concurrent_translations)
         self.tts_sem = asyncio.Semaphore(settings.queue.max_concurrent_tts)
+        self.emergencies: list[EmergencyAlert] = []
+        self.alarm_generation = 0
+        self.alarm_path = session / "cache" / "emergency_alert.wav"
+        self.alarm_queues = {d: asyncio.Queue(maxsize=1) for d in outputs}
+        self.playback_wake = {d: asyncio.Event() for d in outputs}
+        self.playing_tasks: dict[str, asyncio.Task] = {}
+        self.registration_lock = asyncio.Lock()
+        self.reconfiguring = False
 
     async def start(self) -> None:
         if self.closed or self.tasks:
             raise FieldVoiceError("Pipeline already started or closed")
+        await asyncio.to_thread(write_tone, self.alarm_path, 880, 1.2, 3)
         for device, output in self.outputs.items():
             try:
                 await asyncio.wait_for(output.open(), self.settings.timeout.playback_seconds)
@@ -112,15 +122,38 @@ class Pipeline:
         languages: list[str] | None = None,
         priority: int = 2,
         recording_ended_at: float | None = None,
+        device_ids: list[str] | None = None,
     ) -> Instruction:
         if not self.accepting:
             raise FieldVoiceError("Pipeline is not accepting instructions")
         self.log.check()
+        if self.reconfiguring or any(not a.completed for a in self.emergencies):
+            raise FieldVoiceError("장치 등록 또는 긴급 경보가 진행 중입니다. 완료 후 전송하세요.")
         if (text is None) == (audio_path is None):
             raise FieldVoiceError("Choose exactly one input: text or WAV")
         if text is not None and (not text.strip() or len(text) > 4000):
             raise FieldVoiceError("Text must contain 1–4000 characters")
-        targets = list(languages if languages is not None else self.settings.languages.targets)
+        selected = None if device_ids is None else list(device_ids)
+        if selected is not None and (
+            not selected
+            or len(set(selected)) != len(selected)
+            or not set(selected) <= self.outputs.keys()
+        ):
+            raise FieldVoiceError("수신자를 한 명 이상 선택하고 장치 등록을 확인하세요.")
+        selected_languages = {
+            d.language
+            for d in self.settings.devices
+            if selected is not None and d.device_id in selected
+        }
+        targets = list(
+            languages
+            if languages is not None
+            else [lang for lang in self.settings.languages.targets if lang in selected_languages]
+            if selected is not None
+            else self.settings.languages.targets
+        )
+        if selected is not None and selected_languages != set(targets):
+            raise FieldVoiceError("Selected devices and target languages do not match")
         if (
             not targets
             or len(set(targets)) != len(targets)
@@ -159,7 +192,7 @@ class Pipeline:
             item.languages[lang] = LanguageResult(item.instruction_id, item.sequence_id, lang)
             self.buffers[lang].register(item.sequence_id, priority)
         for device in self.settings.devices:
-            if device.language in targets:
+            if device.language in targets and (selected is None or device.device_id in selected):
                 item.playbacks[device.device_id] = PlaybackResult(device.device_id, device.language)
                 self.device_buffers[device.device_id].register(item.sequence_id, priority)
         self.instructions[item.sequence_id] = item
@@ -171,6 +204,77 @@ class Pipeline:
         self.log.emit("instruction_queued", item)
         self._prune_history()
         return item
+
+    async def register_device(self, config: DeviceConfig, output: AudioOutput) -> None:
+        """Add an explicitly mapped receiver while idle; preserve one worker per device."""
+        async with self.registration_lock:
+            if (
+                not self.accepting
+                or any(i.status not in TERMINAL for i in self.instructions.values())
+                or any(not a.completed for a in self.emergencies)
+            ):
+                raise FieldVoiceError("모든 지시와 경보가 끝난 뒤 기기를 등록하세요.")
+            data = self.settings.model_dump(mode="json")
+            data["devices"].append(config.model_dump(mode="json"))
+            validated = Settings.model_validate(data)
+            self.reconfiguring = True
+            try:
+                await asyncio.wait_for(output.open(), self.settings.timeout.playback_seconds)
+                if not self.accepting:
+                    raise FieldVoiceError("Pipeline is closing")
+            except BaseException:
+                await asyncio.wait_for(output.close(), 5)
+                raise
+            finally:
+                self.reconfiguring = False
+            device = config.device_id
+            self.settings.devices = validated.devices
+            self.outputs[device] = output
+            self.output_locks[device] = asyncio.Lock()
+            self.output_queues[device] = asyncio.PriorityQueue(self.settings.queue.max_output_size)
+            self.device_buffers[device] = ReorderBuffer(self.settings.queue.priority_enabled)
+            self.alarm_queues[device] = asyncio.Queue(maxsize=1)
+            self.playback_wake[device] = asyncio.Event()
+            self.queue_high_water[device] = 0
+            self.tasks.extend(
+                [
+                    asyncio.create_task(self._device_dispatch(device), name=f"route-{device}"),
+                    asyncio.create_task(self._playback(device), name=f"play-{device}"),
+                ]
+            )
+            self.log.emit("device_registered", device_id=device, language=config.language)
+
+    async def emergency_all(self) -> EmergencyAlert:
+        """Bounded local alarm, bypassing AI and reorder buffers. Not a certified alarm."""
+        if not self.accepting or self.reconfiguring or not self.outputs:
+            raise FieldVoiceError("경보를 보낼 등록 장치와 실행 상태를 확인하세요.")
+        self.log.check()
+        if any(not a.completed for a in self.emergencies):
+            raise QueueFullError("전체 긴급 경보가 이미 진행 중입니다.")
+        if any(q.full() for q in self.alarm_queues.values()):
+            raise QueueFullError("Emergency alert queue full")
+        alert = EmergencyAlert(
+            playbacks={
+                d.device_id: PlaybackResult(d.device_id, d.language) for d in self.settings.devices
+            }
+        )
+        # Atomic admission: all receivers, cancellation and enqueue before the first yield.
+        self.alarm_generation += 1
+        self.emergencies = self.emergencies[-99:] + [alert]
+        for sequence, item in self.instructions.items():
+            if item.status not in TERMINAL:
+                self.cancelled.add(sequence)
+                item.errors.append("Cancelled by emergency alert")
+                self.log.emit("instruction_interrupted_by_alarm", item, alert_id=alert.alert_id)
+                if sequence in self.processing:
+                    self.processing[sequence].cancel()
+        for task in self.playing_tasks.values():
+            task.cancel()
+        for device in self.outputs:
+            self.alarm_queues[device].put_nowait(alert)
+            self.playback_wake[device].set()
+        self.log.emit("emergency_requested", alert_id=alert.alert_id)
+        return alert
 
     def _prune_history(self) -> None:
         # Retain at most 1000 completed records in memory; never evict active work.
@@ -411,6 +515,7 @@ class Pipeline:
                 await self.output_queues[playback.device_id].put(
                     (priority, item.sequence_id, result)
                 )
+                self.playback_wake[playback.device_id].set()
             device = playback.device_id
             self.queue_high_water[device] = max(
                 self.queue_high_water[device], self.output_queues[device].qsize()
@@ -427,7 +532,20 @@ class Pipeline:
     async def _playback(self, device: str) -> None:
         queue = self.output_queues[device]
         while True:
-            _, sequence, result = await queue.get()
+            # One owner of the physical stream. Alarm bypasses normal FIFO without
+            # opening a competing stream; cancelled normal records are still accounted for.
+            if not self.alarm_queues[device].empty():
+                alert = self.alarm_queues[device].get_nowait()
+                try:
+                    await self._play_alarm(device, alert)
+                finally:
+                    self.alarm_queues[device].task_done()
+                continue
+            if queue.empty():
+                self.playback_wake[device].clear()
+                await self.playback_wake[device].wait()
+                continue
+            _, sequence, result = queue.get_nowait()
             item = self.instructions[sequence]
             playback = item.playbacks[device]
             try:
@@ -451,11 +569,14 @@ class Pipeline:
                 ):
                     async with self.output_locks[device]:
                         self._guard(item)
-                        await self.outputs[device].play(result.audio_path)
+                        task = asyncio.create_task(self.outputs[device].play(result.audio_path))
+                        self.playing_tasks[device] = task
+                        await task
                 self._guard(item)
                 playback.status = Status.COMPLETED
             except asyncio.CancelledError:
                 playback.status = Status.CANCELLED
+                playback.error_message = "Playback cancelled"
                 await self._safe_stop(device)
                 if asyncio.current_task().cancelling():
                     raise
@@ -467,6 +588,7 @@ class Pipeline:
                     "device_playback_failed", item, device_id=device, error_code=type(exc).__name__
                 )
             finally:
+                self.playing_tasks.pop(device, None)
                 playback.ended_at = time.perf_counter()
                 self.log.emit(
                     "playback_completed",
@@ -479,6 +601,41 @@ class Pipeline:
                 )
                 queue.task_done()
                 self._finalize(item)
+
+    async def _play_alarm(self, device: str, alert: EmergencyAlert) -> None:
+        playback = alert.playbacks[device]
+        try:
+            # Queue/open/lock wait also counts against the ten-second alarm TTL.
+            remaining = 10 - (time.perf_counter() - alert.accepted_at)
+            if remaining <= 0:
+                raise TimeoutError("Emergency alert expired before playback")
+            async with asyncio.timeout(min(self.settings.timeout.playback_seconds, remaining)):
+                async with self.output_locks[device]:
+                    playback.status = Status.PLAYING
+                    playback.started_at = time.perf_counter()
+                    self.log.emit(
+                        "emergency_playback_started", device_id=device, alert_id=alert.alert_id
+                    )
+                    await self.outputs[device].play(self.alarm_path)
+            playback.status = Status.COMPLETED
+        except asyncio.CancelledError:
+            playback.status = Status.CANCELLED
+            playback.error_message = "Emergency cancelled during shutdown"
+            await self._safe_stop(device)
+            raise
+        except Exception as exc:
+            playback.status = Status.EXPIRED if isinstance(exc, TimeoutError) else Status.FAILED
+            playback.error_message = type(exc).__name__
+            await self._safe_stop(device)
+        finally:
+            playback.ended_at = time.perf_counter()
+            self.log.emit(
+                "emergency_playback_completed",
+                device_id=device,
+                alert_id=alert.alert_id,
+                status=str(playback.status),
+                error_code=playback.error_message,
+            )
 
     def _refresh_stage(self, item: Instruction) -> None:
         if item.status in TERMINAL:
@@ -545,6 +702,7 @@ class Pipeline:
             await self.input.join()
             await asyncio.gather(*(event.wait() for event in list(self.done.values())))
             await asyncio.gather(*(queue.join() for queue in self.output_queues.values()))
+            await asyncio.gather(*(queue.join() for queue in self.alarm_queues.values()))
             await asyncio.to_thread(self.log.flush)
 
     async def cancel_instruction(self, sequence: int) -> None:
@@ -570,6 +728,18 @@ class Pipeline:
         for task in self.tasks:
             task.cancel()
         await asyncio.gather(*self.tasks, return_exceptions=True)
+        for alert in self.emergencies:
+            for playback in alert.playbacks.values():
+                if playback.status not in TERMINAL:
+                    playback.status = Status.CANCELLED
+                    playback.error_message = "Emergency cancelled during shutdown"
+                    self.log.emit(
+                        "emergency_playback_completed",
+                        device_id=playback.device_id,
+                        alert_id=alert.alert_id,
+                        status=str(playback.status),
+                        error_code=playback.error_message,
+                    )
         for sequence, item in self.instructions.items():
             if item.status not in TERMINAL:
                 for p in item.playbacks.values():

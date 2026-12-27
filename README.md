@@ -2,11 +2,13 @@
 
 한국어 업무 지시를 언어별로 처리하고 장치별로 순서 있게 전달하는 Windows 데스크톱 앱입니다.
 2026-12-08 고정 완성 계획의 소프트웨어 구현·자동 검증을 완료했습니다.
-**자동 시험 160개 통과**, 하드웨어 시험 4개 제외. 실제 방언 STT→번역→세 언어 TTS도 합성 예제 한 건으로 확인했습니다.
+**자동 시험 174개 통과**, 하드웨어 시험 4개 제외. 실제 방언 STT→번역→세 언어 TTS도 합성 예제 한 건으로 확인했습니다.
 API 키·스피커·AI 모델 없이 실행하는 **FULL_MOCK**도 지원합니다.
 Mock 번역은 사전 예제이며 WAV는 테스트 톤입니다. 실제 번역 음성이 아닙니다.
 
 ## 시작하기
+
+Windows 노트북으로 옮길 실행 묶음과 스피커 매핑 절차는 [노트북 시연 안내](docs/DEMO_HANDOFF.md)를 참고하세요.
 
 프로젝트 폴더의 PowerShell에서 실행합니다. uv가 필요합니다.
 
@@ -146,3 +148,5 @@ uv run --offline python scripts/gui_smoke.py
 - [튜닝 전후 인식 결과 비교 도구](docs/ASR_EVALUATION.md): 로컬 CER/WER·용어·숫자 보존 계산. 실제 모델 평가와 구분합니다.
 
 - [시험 후 인계 순서](docs/HANDOFF.md), [자율 후속 작업 계획·결과](docs/AUTONOMOUS_PLAN.md). 통합 오프라인 점검: `.\.venv\Scripts\python.exe scripts/verify_all.py`.
+
+- [별도 GPU 학습 환경](docs/GPU_TRAINING.md): 기존 앱 .venv 유지, training/.venv에서 RTX 5050 CUDA/Whisper·LoRA 연산 검증 완료. 실제 모델 튜닝은 보류.

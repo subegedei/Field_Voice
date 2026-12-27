@@ -102,6 +102,7 @@ class LanguageConfig(StrictModel):
 
 class DeviceConfig(StrictModel):
     device_id: str = Field(pattern=r"^[A-Za-z0-9_-]+$")
+    display_name: str = Field(default="", max_length=80)
     language: str
     output_type: Literal["virtual", "real"] = "virtual"
     device_name: str | None = None
@@ -117,7 +118,7 @@ class Settings(StrictModel):
     simulation: SimulationConfig = Field(default_factory=SimulationConfig)
     stt: STTConfig = Field(default_factory=STTConfig)
     languages: LanguageConfig = Field(default_factory=LanguageConfig)
-    devices: list[DeviceConfig] = Field(default_factory=list)
+    devices: list[DeviceConfig] = Field(default_factory=list, max_length=64)
 
     @model_validator(mode="after")
     def mappings(self) -> Settings:

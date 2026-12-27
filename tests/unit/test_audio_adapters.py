@@ -42,7 +42,7 @@ async def test_real_output_uses_independent_stream_instances(monkeypatch, tmp_pa
     monkeypatch.setitem(sys.modules, "sounddevice", SimpleNamespace(OutputStream=Stream))
     monkeypatch.setattr(
         "fieldvoice.audio.real_output.resolve_device",
-        lambda *args: SimpleNamespace(index=1, sample_rate=48000),
+        lambda *args: SimpleNamespace(index=1, sample_rate=48000, output_channels=2),
     )
     first, second = RealAudioOutput("A", "WASAPI"), RealAudioOutput("B", "WASAPI")
     path = write_tone(tmp_path / "tone.wav", 440, 0.03)
@@ -52,6 +52,7 @@ async def test_real_output_uses_independent_stream_instances(monkeypatch, tmp_pa
         await asyncio.gather(first.play(path), second.play(path))
         assert first.stream is not second.stream
         assert len(streams) == 2 and all(stream.writes for stream in streams)
+        assert all(shape[1] == 2 for stream in streams for shape in stream.writes)
     finally:
         await first.close()
         await second.close()
@@ -81,6 +82,54 @@ async def test_virtual_missing_file_and_reconnect(tmp_path):
         await output.play(tmp_path / "missing.wav")
     await output.close()
     assert not await output.health_check()
+
+
+async def test_cancelled_native_play_is_joined_before_alarm(monkeypatch, tmp_path):
+    output = RealAudioOutput("fake", "WASAPI")
+    entered, released = threading.Event(), threading.Event()
+    calls, active = [], []
+
+    def play(path):
+        active.append(path.name)
+        assert len(active) == 1
+        try:
+            calls.append(path.name)
+            if path.name == "normal.wav":
+                entered.set()
+                assert released.wait(2)
+        finally:
+            active.remove(path.name)
+
+    async def stop():
+        released.set()
+
+    monkeypatch.setattr(output, "_play", play)
+    monkeypatch.setattr(output, "stop", stop)
+    normal = asyncio.create_task(output.play(tmp_path / "normal.wav"))
+    assert await asyncio.to_thread(entered.wait, 1)
+    normal.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await normal
+    await output.play(tmp_path / "alarm.wav")
+    assert calls == ["normal.wav", "alarm.wav"] and not active
+
+
+async def test_stopped_stream_restarts_for_next_playback(monkeypatch, tmp_path):
+    writes = []
+    stream = SimpleNamespace(active=False)
+
+    def start():
+        stream.active = True
+
+    stream.start = start
+    stream.stop = lambda: setattr(stream, "active", False)
+    stream.write = lambda data: writes.append(data.shape) or False
+    output = RealAudioOutput("fake", "WASAPI")
+    output.stream = stream
+    output.device = SimpleNamespace(sample_rate=16000)
+    path = write_tone(tmp_path / "tone.wav", 440, 0.02)
+    await output.play(path)
+    assert stream.active and writes
 
 
 async def test_recorder_resamples_bounds_and_detects_silence(monkeypatch, tmp_path):

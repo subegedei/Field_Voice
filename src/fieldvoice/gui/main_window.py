@@ -5,6 +5,7 @@ import json
 import sys
 import time
 from pathlib import Path
+from uuid import uuid4
 
 import yaml
 from PySide6.QtCore import Qt, QTimer
@@ -34,9 +35,10 @@ from fieldvoice.audio.audio_converter import write_tone
 from fieldvoice.audio.device_manager import AudioDevice, list_devices
 from fieldvoice.audio.real_output import RealAudioOutput
 from fieldvoice.audio.recorder import Recorder
+from fieldvoice.audio.virtual_output import VirtualAudioOutput
 from fieldvoice.bootstrap import build_pipeline
 from fieldvoice.core.models import TERMINAL, Status
-from fieldvoice.core.settings import ROOT, Settings
+from fieldvoice.core.settings import ROOT, DeviceConfig, Settings
 from fieldvoice.gui.fonts import configure_fonts
 
 
@@ -53,6 +55,8 @@ class MainWindow(QMainWindow):
         self.shutdown_errors: list[str] = []
         self.closed_event = asyncio.Event()
         self.ptt_lock = asyncio.Lock()
+        self.recording_targets: list[str] = []
+        self.recording_generation = 0
         self.setWindowTitle("FieldVoice · 다국어 업무 지시")
         self.resize(1220, 850)
         central = QWidget()
@@ -98,6 +102,29 @@ class MainWindow(QMainWindow):
         self.level.setMaximumWidth(100)
         row.addWidget(self.level)
         layout.addLayout(row)
+        recipient_controls = QHBoxLayout()
+        recipient_controls.addWidget(QLabel("전송 대상 · 이름과 언어를 확인하고 선택하세요"))
+        self.select_all = QPushButton("전체 선택")
+        self.select_all.clicked.connect(lambda: self.check_all_recipients(True))
+        recipient_controls.addWidget(self.select_all)
+        clear_all = QPushButton("전체 해제")
+        clear_all.clicked.connect(lambda: self.check_all_recipients(False))
+        recipient_controls.addWidget(clear_all)
+        self.alarm_button = QPushButton("전체 긴급 경보")
+        self.alarm_button.setStyleSheet("background: #ad302e; font-weight: 700;")
+        self.alarm_button.clicked.connect(lambda: self.launch(self.send_alarm(), urgent=True))
+        recipient_controls.addWidget(self.alarm_button)
+        layout.addLayout(recipient_controls)
+        self.recipients = QTableWidget(0, 4)
+        self.recipients.setHorizontalHeaderLabels(["선택", "이름", "수신 언어", "연결 상태"])
+        self.recipients.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.recipients.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.recipients.setMaximumHeight(150)
+        layout.addWidget(self.recipients)
+        self.rebuild_recipients()
+        self.alarm_status = QLabel("전체 긴급 경보: 모든 등록 장치 대상 · 일반 지시는 취소됩니다.")
+        self.alarm_status.setWordWrap(True)
+        layout.addWidget(self.alarm_status)
         self.text = QPlainTextEdit("안전모를 착용해 주세요.")
         self.text.setMaximumHeight(90)
         self.text.setPlaceholderText("한국어 업무 지시를 입력하세요")
@@ -145,12 +172,17 @@ class MainWindow(QMainWindow):
         controls = QHBoxLayout()
         self.device_choice = QComboBox()
         for d in settings.devices:
-            self.device_choice.addItem(d.device_id)
+            self.device_choice.addItem(d.display_name or d.device_id, d.device_id)
         controls.addWidget(self.device_choice)
+        self.recipient_name = QLineEdit()
+        self.recipient_name.setPlaceholderText("수신자 이름")
+        self.recipient_name.setMaxLength(80)
+        controls.addWidget(self.recipient_name)
         self.language_choice = QComboBox()
         self.language_choice.addItems(settings.languages.targets)
         controls.addWidget(self.language_choice)
-        self.button(controls, "언어 변경", self.change_language)
+        self.button(controls, "이름·언어 적용", self.change_language)
+        self.button(controls, "새 수신자 등록", self.register_recipient)
         self.button(controls, "테스트 톤", self.test_tone)
         self.button(controls, "재생 중지", self.stop_device)
         self.button(controls, "재연결", self.reconnect)
@@ -165,6 +197,8 @@ class MainWindow(QMainWindow):
         mapping.addWidget(save)
         device_layout.addLayout(mapping)
         self.tabs.addTab(device_page, "장치 관리")
+        self.device_choice.currentIndexChanged.connect(self.load_recipient_form)
+        self.load_recipient_form()
         self.monitor = QPlainTextEdit()
         self.monitor.setReadOnly(True)
         self.tabs.addTab(self.monitor, "실시간 대기열")
@@ -199,8 +233,9 @@ class MainWindow(QMainWindow):
         button.clicked.connect(lambda: self.launch(action()))
         layout.addWidget(button)
 
-    def launch(self, coroutine) -> None:
-        if self.closing or len(self.jobs) >= 32:
+    def launch(self, coroutine, urgent: bool = False) -> None:
+        # Reserve one bounded GUI job for the alarm even when normal work is saturated.
+        if self.closing or len(self.jobs) >= (33 if urgent else 32):
             coroutine.close()
             self.error.setText("종료 중이거나 대기 작업이 많습니다. 잠시 후 다시 시도하세요.")
             return
@@ -224,24 +259,43 @@ class MainWindow(QMainWindow):
             text=self.text.toPlainText(),
             manager_id=self.manager.text().strip() or "manager_01",
             priority=[2, 1, 0][self.priority.currentIndex()],
+            device_ids=self.checked_recipients(),
         )
         self.render()
 
     def choose_wav(self) -> None:
+        try:
+            targets = self.checked_recipients()
+        except ValueError as exc:
+            self.error.setText(str(exc))
+            return
+        generation = self.pipeline.alarm_generation
         path, _ = QFileDialog.getOpenFileName(self, "WAV 선택", "", "WAV (*.wav)")
-        if path:
-            self.launch(self.pipeline.submit(audio_path=Path(path), manager_id=self.manager.text()))
+        if path and generation == self.pipeline.alarm_generation:
+            self.launch(
+                self.pipeline.submit(
+                    audio_path=Path(path), manager_id=self.manager.text(), device_ids=targets
+                )
+            )
 
     async def demo(self) -> None:
+        targets = self.checked_recipients()
+        generation = self.pipeline.alarm_generation
         data = await asyncio.to_thread(
             (ROOT / "fixtures/instructions.json").read_text, encoding="utf-8"
         )
         texts = json.loads(data)
         for text in texts:
-            await self.pipeline.submit(text=text, manager_id=self.manager.text())
+            if generation != self.pipeline.alarm_generation:
+                raise ValueError("긴급 경보로 예제 전송을 취소했습니다.")
+            await self.pipeline.submit(
+                text=text, manager_id=self.manager.text(), device_ids=targets
+            )
 
     async def start_recording(self) -> None:
         async with self.ptt_lock:
+            self.recording_targets = self.checked_recipients()
+            self.recording_generation = self.pipeline.alarm_generation
             await self.recorder.start(self.mic.currentData())
 
     async def stop_recording(self, submit: bool) -> None:
@@ -250,11 +304,98 @@ class MainWindow(QMainWindow):
                 return
             path = self.pipeline.session / "inputs" / f"recording_{time.time_ns()}.wav"
             ended = time.perf_counter()
-            wav = await self.recorder.stop(path if submit else None)
+            interrupted = self.recording_generation != self.pipeline.alarm_generation
+            wav = await self.recorder.stop(path if submit and not interrupted else None)
             if wav:
                 await self.pipeline.submit(
-                    audio_path=wav, manager_id=self.manager.text(), recording_ended_at=ended
+                    audio_path=wav,
+                    manager_id=self.manager.text(),
+                    recording_ended_at=ended,
+                    device_ids=list(self.recording_targets),
                 )
+
+    def rebuild_recipients(self) -> None:
+        checked = {
+            self.recipients.item(row, 0).data(Qt.ItemDataRole.UserRole)
+            for row in range(self.recipients.rowCount())
+            if self.recipients.item(row, 0).checkState() == Qt.CheckState.Checked
+        }
+        self.recipients.setRowCount(len(self.settings.devices))
+        for row, device in enumerate(self.settings.devices):
+            check = QTableWidgetItem()
+            check.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+            check.setData(Qt.ItemDataRole.UserRole, device.device_id)
+            check.setCheckState(
+                Qt.CheckState.Checked if device.device_id in checked else Qt.CheckState.Unchecked
+            )
+            self.recipients.setItem(row, 0, check)
+            self.recipients.setItem(
+                row, 1, QTableWidgetItem(device.display_name or device.device_id)
+            )
+            self.recipients.setItem(row, 2, QTableWidgetItem(self.language_label(device.language)))
+            self.recipients.setItem(row, 3, QTableWidgetItem("연결 확인 중"))
+
+    @staticmethod
+    def language_label(code: str) -> str:
+        return {"vi": "베트남어", "th": "태국어", "ne": "네팔어"}.get(code, code)
+
+    def checked_recipients(self) -> list[str]:
+        selected = [
+            self.recipients.item(row, 0).data(Qt.ItemDataRole.UserRole)
+            for row in range(self.recipients.rowCount())
+            if self.recipients.item(row, 0).checkState() == Qt.CheckState.Checked
+        ]
+        if not selected:
+            raise ValueError("전송할 수신자를 한 명 이상 체크하세요.")
+        return selected
+
+    def check_all_recipients(self, checked: bool) -> None:
+        for row in range(self.recipients.rowCount()):
+            self.recipients.item(row, 0).setCheckState(
+                Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked
+            )
+
+    def load_recipient_form(self) -> None:
+        device = next(
+            (d for d in self.settings.devices if d.device_id == self.device_choice.currentData()),
+            None,
+        )
+        if device:
+            self.recipient_name.setText(device.display_name)
+            self.language_choice.setCurrentText(device.language)
+
+    async def register_recipient(self) -> None:
+        self.idle_required()
+        name = self.recipient_name.text().strip()
+        if not name:
+            raise ValueError("등록할 수신자의 이름을 입력하세요.")
+        device_id = f"receiver_{uuid4().hex[:12]}"
+        config = DeviceConfig(
+            device_id=device_id, display_name=name, language=self.language_choice.currentText()
+        )
+        if self.settings.app.mode == "hardware_demo":
+            physical = self.physical_choice.currentData()
+            if not physical:
+                raise ValueError("장치 새로고침 후 실제 출력 장치를 선택하세요.")
+            config.output_type = "real"
+            config.device_name, config.host_api = physical.name, physical.host_api
+            output = RealAudioOutput(physical.name, physical.host_api)
+        else:
+            output = VirtualAudioOutput(
+                self.pipeline.session / device_id, self.settings.simulation.playback_mode == "timed"
+            )
+        await self.pipeline.register_device(config, output)
+        self.device_choice.addItem(name, device_id)
+        self.device_choice.setCurrentIndex(self.device_choice.count() - 1)
+        self.rebuild_recipients()
+        self.render()
+
+    async def send_alarm(self) -> None:
+        self.error.clear()
+        if self.preview is not None:
+            await asyncio.wait_for(self.preview.stop(), 3)
+        await self.pipeline.emergency_all()
+        self.render()
 
     def selected(self):
         row = self.instructions.currentRow()
@@ -285,18 +426,37 @@ class MainWindow(QMainWindow):
             if result.error_message:
                 lines.append(result.error_message)
             lines.append("")
+        lines.append("수신 장치별 결과")
+        for device_id, playback in item.playbacks.items():
+            device = next((d for d in self.settings.devices if d.device_id == device_id), None)
+            name = device.display_name or device_id if device else device_id
+            lines.append(f"{name} · {playback.status} · {playback.error_message or ''}")
         self.details.setPlainText("\n".join(lines))
 
     def idle_required(self) -> None:
         if any(i.status not in TERMINAL for i in self.pipeline.instructions.values()):
             raise ValueError("처리 중인 지시가 끝난 뒤 장치 설정을 변경하세요.")
+        if (
+            self.recorder.stream is not None
+            or self.ptt_lock.locked()
+            or self.preview is not None
+            or self.pipeline.reconfiguring
+            or any(not a.completed for a in self.pipeline.emergencies)
+        ):
+            raise ValueError("녹음·미리 듣기·등록·긴급 경보가 끝난 뒤 변경하세요.")
 
     async def change_language(self) -> None:
         self.idle_required()
-        device = self.device_choice.currentText()
+        device = self.device_choice.currentData()
+        name = self.recipient_name.text().strip()
+        if not name:
+            raise ValueError("수신자의 이름을 입력하세요.")
         for d in self.settings.devices:
             if d.device_id == device:
                 d.language = self.language_choice.currentText()
+                d.display_name = name
+        self.device_choice.setItemText(self.device_choice.currentIndex(), name)
+        self.rebuild_recipients()
 
     async def refresh_hardware(self) -> None:
         self.hardware = await asyncio.to_thread(list_devices)
@@ -316,7 +476,7 @@ class MainWindow(QMainWindow):
         physical = self.physical_choice.currentData()
         if not physical:
             raise ValueError("출력 장치를 먼저 검색하세요.")
-        device = self.device_choice.currentText()
+        device = self.device_choice.currentData()
         data = self.settings.model_dump(mode="json")
         for d in data["devices"]:
             if d["device_id"] == device:
@@ -335,7 +495,7 @@ class MainWindow(QMainWindow):
 
     async def reconnect(self) -> None:
         self.idle_required()
-        device = self.device_choice.currentText()
+        device = self.device_choice.currentData()
         output = self.pipeline.outputs[device]
         if hasattr(output, "connected"):
             output.connected = True
@@ -344,11 +504,11 @@ class MainWindow(QMainWindow):
         self.pipeline.log.emit("device_reconnected", device_id=device)
 
     async def stop_device(self) -> None:
-        await self.pipeline.outputs[self.device_choice.currentText()].stop()
+        await self.pipeline.outputs[self.device_choice.currentData()].stop()
 
     async def test_tone(self) -> None:
         self.idle_required()
-        device = self.device_choice.currentText()
+        device = self.device_choice.currentData()
         path = self.pipeline.session / "test_tone.wav"
         await asyncio.to_thread(write_tone, path, 440, 0.3)
         async with self.pipeline.output_locks[device]:
@@ -445,6 +605,18 @@ class MainWindow(QMainWindow):
                 self.instructions.selectRow(row)
         self.instructions.blockSignals(False)
         self.devices.setRowCount(len(self.settings.devices))
+        alert = self.pipeline.emergencies[-1] if self.pipeline.emergencies else None
+        if alert:
+            summary = []
+            for d in self.settings.devices:
+                if d.device_id in alert.playbacks:
+                    p = alert.playbacks[d.device_id]
+                    summary.append(
+                        f"{d.display_name or d.device_id}: {p.status}"
+                        + (f" ({p.error_message})" if p.error_message else "")
+                    )
+            self.alarm_status.setText("전체 긴급 경보 · " + " / ".join(summary))
+        self.alarm_button.setEnabled(not any(not a.completed for a in self.pipeline.emergencies))
         for row, d in enumerate(self.settings.devices):
             playing = [
                 i
@@ -470,7 +642,7 @@ class MainWindow(QMainWindow):
                 )
             )
             values = [
-                d.device_name or d.device_id,
+                d.display_name or d.device_id,
                 d.language,
                 state,
                 playing[0].sequence_id if playing else "—",
@@ -479,6 +651,8 @@ class MainWindow(QMainWindow):
             ]
             for col, value in enumerate(values):
                 self.devices.setItem(row, col, QTableWidgetItem(str(value)))
+            self.devices.item(row, 0).setToolTip(d.device_name or d.device_id)
+            self.recipients.item(row, 3).setText(state)
         self.monitor.setPlainText(
             "Sequence | Language | Stage / Status\n"
             + "\n".join(

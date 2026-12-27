@@ -59,6 +59,17 @@ class PlaybackResult:
 
 
 @dataclass
+class EmergencyAlert:
+    alert_id: str = field(default_factory=lambda: uuid4().hex)
+    accepted_at: float = field(default_factory=time.perf_counter)
+    playbacks: dict[str, PlaybackResult] = field(default_factory=dict)
+
+    @property
+    def completed(self) -> bool:
+        return all(p.status in TERMINAL for p in self.playbacks.values())
+
+
+@dataclass
 class Instruction:
     sequence_id: int
     manager_id: str
