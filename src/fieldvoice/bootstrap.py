@@ -36,6 +36,10 @@ def build_pipeline(settings: Settings, session: Path | None = None) -> Pipeline:
             )
             translator = OpenAITranslationProvider(env.openai_api_key, env.translation_model)
             tts = EdgeTTSProvider(settings.languages.voices, settings.languages.rates)
+            if env.fieldvoice_openai_vi_tts:
+                from fieldvoice.tts.laptop_provider import LaptopTTSProvider
+
+                tts = LaptopTTSProvider(translator.client, tts)
         except ImportError as exc:
             raise FieldVoiceError("Install real providers with: uv sync --extra ai") from exc
     outputs = {

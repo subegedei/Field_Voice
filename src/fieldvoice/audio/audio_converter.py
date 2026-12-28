@@ -60,6 +60,19 @@ def write_tone(path: Path, frequency: float, duration: float, pattern: int = 1) 
     return path
 
 
+def speaker_check_tone(path: Path, number: int) -> Path:
+    if number not in (1, 2, 3):
+        raise ValueError("Expected speaker 1, 2 or 3")
+    rate = 16000
+    t = np.arange(4800) / rate
+    beep = 0.09 * np.sin(2 * math.pi * (350 + number * 130) * t) * np.hanning(len(t))
+    # Give idle Bluetooth links time to wake before the first pulse.
+    data = np.concatenate([np.zeros(rate), np.tile(np.pad(beep, (0, 3200)), number)])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(str(path), data, rate, subtype="PCM_16")
+    return path
+
+
 def wav_duration(path: Path) -> float:
     try:
         with wave.open(str(path), "rb") as audio:

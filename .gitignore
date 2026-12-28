@@ -6,6 +6,7 @@
 __pycache__/
 *.pyc
 .env
+/fieldvoice-settings.yaml
 .env.*
 !.env.example
 outputs/
@@ -19,3 +20,4 @@ docs/application/
 *.key
 *.p12
 *.pfx
+/.venv-desktop-check/

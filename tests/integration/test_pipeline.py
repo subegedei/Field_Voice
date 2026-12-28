@@ -266,12 +266,15 @@ async def test_file_input_and_normalized_copy_cleanup(pipeline_factory, tmp_path
 
 
 async def test_expiry_releases_following_sequence(settings, pipeline_factory):
+    normal_ttl = settings.timeout.instruction_ttl_seconds
     settings.timeout.instruction_ttl_seconds = 0.04
     async with pipeline_factory() as p:
         p.translator.delays["expired"] = 0.2
         expired = await p.submit(text="expired")
         await p.wait_idle(5)
         assert expired.status == Status.EXPIRED
+        # Only the first instruction should expire. Disk speed varies across laptops.
+        p.settings.timeout.instruction_ttl_seconds = normal_ttl
         next_item = await p.submit(text="next")
         await p.wait_idle(5)
         assert next_item.status == Status.COMPLETED

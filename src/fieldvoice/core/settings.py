@@ -31,6 +31,8 @@ class NoiseReductionConfig(StrictModel):
 
 
 class AudioConfig(StrictModel):
+    microphone_name: str | None = None
+    microphone_api: str = "Windows WASAPI"
     sample_rate: int = Field(16000, ge=8000, le=192000)
     channels: int = Field(1, ge=1, le=2)
     min_recording_seconds: float = Field(0.3, gt=0)
@@ -145,6 +147,7 @@ class Settings(StrictModel):
 class Environment(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
     openai_api_key: str = Field(default="", repr=False)
+    fieldvoice_openai_vi_tts: bool = False
     translation_model: str = ""
     stt_model_size: str | None = None
     stt_device: str | None = None

@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
 )
 from qasync import QEventLoop, asyncClose
 
-from fieldvoice.audio.audio_converter import write_tone
+from fieldvoice.audio.audio_converter import speaker_check_tone, write_tone
 from fieldvoice.audio.device_manager import AudioDevice, list_devices
 from fieldvoice.audio.real_output import RealAudioOutput
 from fieldvoice.audio.recorder import Recorder
@@ -49,6 +49,7 @@ class MainWindow(QMainWindow):
         self.pipeline = build_pipeline(settings)
         self.recorder = Recorder(settings.audio)
         self.jobs: set[asyncio.Task] = set()
+        self.calibration = None
         self.hardware: list[AudioDevice] = []
         self.preview: RealAudioOutput | None = None
         self.closing = False
@@ -196,6 +197,14 @@ class MainWindow(QMainWindow):
         save.clicked.connect(self.save_settings)
         mapping.addWidget(save)
         device_layout.addLayout(mapping)
+        self.check_status = QLabel()
+        if settings.app.mode == "hardware_demo" and len(settings.devices) == 3:
+            checks = QHBoxLayout()
+            self.button(checks, "전체 순차 테스트", self.check_speakers)
+            self.button(checks, "② ↔ ③ 출력 교체 및 자동 저장", self.swap_speakers)
+            self.check_status.setText("순서대로 1회 · 2회 · 3회 울립니다.")
+            checks.addWidget(self.check_status, 1)
+            device_layout.addLayout(checks)
         self.tabs.addTab(device_page, "장치 관리")
         self.device_choice.currentIndexChanged.connect(self.load_recipient_form)
         self.load_recipient_form()
@@ -234,6 +243,10 @@ class MainWindow(QMainWindow):
         layout.addWidget(button)
 
     def launch(self, coroutine, urgent: bool = False) -> None:
+        if self.calibration and not urgent:
+            coroutine.close()
+            self.error.setText("스피커 확인 또는 저장이 끝난 뒤 다시 시도하세요.")
+            return
         # Reserve one bounded GUI job for the alarm even when normal work is saturated.
         if self.closing or len(self.jobs) >= (33 if urgent else 32):
             coroutine.close()
@@ -294,6 +307,8 @@ class MainWindow(QMainWindow):
 
     async def start_recording(self) -> None:
         async with self.ptt_lock:
+            if self.settings.audio.microphone_name and self.mic.currentData() is None:
+                raise ValueError("지정한 마이크를 찾을 수 없습니다. 장치를 새로고침하세요.")
             self.recording_targets = self.checked_recipients()
             self.recording_generation = self.pipeline.alarm_generation
             await self.recorder.start(self.mic.currentData())
@@ -392,6 +407,8 @@ class MainWindow(QMainWindow):
 
     async def send_alarm(self) -> None:
         self.error.clear()
+        if self.calibration and self.calibration != "saving":
+            self.calibration.cancel()
         if self.preview is not None:
             await asyncio.wait_for(self.preview.stop(), 3)
         await self.pipeline.emergency_all()
@@ -468,6 +485,77 @@ class MainWindow(QMainWindow):
                 self.mic.addItem(f"{d.name} / {d.host_api}", d.index)
             if d.output_channels:
                 self.physical_choice.addItem(f"{d.name} / {d.host_api}", d)
+        audio = self.settings.audio
+        if audio.microphone_name:
+            matches = [
+                d.index
+                for d in self.hardware
+                if d.input_channels
+                and d.name == audio.microphone_name
+                and d.host_api == audio.microphone_api
+            ]
+            self.mic.setEnabled(False)
+            if len(matches) == 1:
+                self.mic.setCurrentIndex(self.mic.findData(matches[0]))
+            else:
+                self.mic.setItemText(0, "지정 마이크 없음 또는 중복")
+
+    def require_calibration_idle(self) -> None:
+        self.idle_required()
+        if self.settings.app.mode != "hardware_demo" or len(self.settings.devices) != 3:
+            raise ValueError("실제 스피커 3개가 필요합니다.")
+        if (
+            self.calibration
+            or any(task is not asyncio.current_task() and not task.done() for task in self.jobs)
+            or any(lock.locked() for lock in self.pipeline.output_locks.values())
+        ):
+            raise ValueError("다른 작업이 완료되면 다시 시도하세요.")
+        self.error.clear()
+
+    async def check_speakers(self) -> None:
+        self.require_calibration_idle()
+        self.calibration = asyncio.current_task()
+        try:
+            for number, device in enumerate(self.settings.devices, 1):
+                self.check_status.setText(
+                    f"{number}번 · {device.language} · {number}회 · {device.device_name}"
+                )
+                path = self.pipeline.session / f"speaker_check_{number}.wav"
+                await asyncio.to_thread(speaker_check_tone, path, number)
+                async with self.pipeline.output_locks[device.device_id]:
+                    await asyncio.wait_for(self.pipeline.outputs[device.device_id].play(path), 10)
+                if number < 3:
+                    await asyncio.sleep(2)
+            self.check_status.setText("재생 완료 · 1 → 3 → 2로 들렸다면 ② ↔ ③ 교체")
+        except (Exception, asyncio.CancelledError):
+            self.check_status.setText(f"{number}번에서 테스트 중단")
+            raise
+        finally:
+            self.calibration = None
+
+    async def swap_speakers(self) -> None:
+        self.require_calibration_idle()
+        updated = self.settings.model_copy(deep=True)
+        _, a, b = updated.devices
+        a.device_name, b.device_name = b.device_name, a.device_name
+        a.host_api, b.host_api = b.host_api, a.host_api
+        outputs = self.pipeline.outputs
+        left, right = outputs[a.device_id], outputs[b.device_id]
+        self.calibration = "saving"
+        self.check_status.setText("출력 설정 저장 중…")
+        try:
+            await self.write_settings(
+                Path("fieldvoice-settings.yaml"), updated.model_dump(mode="json")
+            )
+            outputs[a.device_id], outputs[b.device_id] = right, left
+            self.settings.devices = updated.devices
+            self.check_status.setText("② ↔ ③ 교체 저장 완료 · 순차 테스트로 확인하세요.")
+            self.render()
+        except OSError:
+            self.check_status.setText("저장 실패 · 기존 출력 유지")
+            raise
+        finally:
+            self.calibration = None
 
     async def map_physical(self) -> None:
         self.idle_required()
@@ -563,7 +651,12 @@ class MainWindow(QMainWindow):
 
     async def write_settings(self, path: Path, snapshot: dict) -> None:
         def write() -> None:
-            path.write_text(yaml.safe_dump(snapshot, allow_unicode=True), encoding="utf-8")
+            temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
+            try:
+                temporary.write_text(yaml.safe_dump(snapshot, allow_unicode=True), encoding="utf-8")
+                temporary.replace(path)
+            finally:
+                temporary.unlink(missing_ok=True)
 
         await asyncio.to_thread(write)
 

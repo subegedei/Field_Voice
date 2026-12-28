@@ -427,3 +427,23 @@ Mock 파일과 명시 보관 세션의 자동 장기 삭제는 아직 구현하�
 - `scripts/package_demo.py --output outputs/demo_ready/FieldVoice_노트북_시연용.zip --samples outputs/demo_ready/3개_언어_WAV`로 로컬 ZIP 67개 항목, 약 207 MiB를 생성했다. ZIP 무결성 및 모델 가중치 해시 일치 확인.
 - 압축 해제한 별도 폴더에 `uv sync --locked --offline --no-dev --extra ai`로 새 환경을 만들었다. 기존 PC의 캐시를 사용했으며 의존성 57개 설치, 모의 WAV 세 언어 처리 성공. 모의 설정 값으로 실제 장치 모드 준비 검사, 압축 해제한 자체 모델로 한국어 WAV의 로컬 STT 성공.
 - `config/hardware_tuned_demo.yaml`과 `docs/DEMO_HANDOFF.md`를 추가했다. 앱 코드와 실행·패키징 파일을 버전 관리하고 ZIP·모델 가중치·녹음 원본·실제 API 키는 로컬에 둔다. ASUS 노트북의 최초 설치와 실제 장치 출력은 아직 확인하지 않았다.
+
+## 2026-12-28 노트북 설치 및 시연 준비
+
+1. winget install --id astral-sh.uv 및 Git.Git 설치 성공. Visual C++ x64 포함. uv python install 3.11 결과 3.11.18.
+2. UV_CACHE_DIR=.uv-cache, UV_PYTHON_INSTALL_DIR=.python 환경에서 uv sync --locked --extra ai --extra model-setup 성공, 74개 설치. 이후 python은 .venv/Scripts/python.exe 기준.
+3. python scripts/prepare_dialect_model.py 성공. 공개 kimyh716/whisper-small-dialect-ko 고정 리비전 SHA256 검증 및 CPU INT8 변환. 이전 PC phone111 가중치는 저장소에 없어 미적용. python scripts/verify_dialect_model.py에서 합성 한국어 2개 전사, 첫 문장 일치, 둘째 수량 ‘세 개’를 ‘세계’로 오인식. 사람 방언 평가 아님.
+4. python scripts/verify_all.py --output outputs/laptop_verified 실행. 첫 검증의 40ms 만료 시험은 후속 정상 지시까지 만료돼 첫 지시에만 짧은 TTL을 적용하도록 테스트 수정. 앱 TTL 유지. 평가 manifest는 기존 해시를 유지하고 .gitattributes에서 CRLF 지정. 최종 pytest 176 passed, 4 deselected. GUI, lint, format, benchmark 통과. outputs/laptop_release에서 soak 20/20 및 평가 통과 후 새 테스트 파일 포맷 수정.
+5. python -m fieldvoice --config config/laptop_virtual.yaml --tts-demo 결과 th/ne 성공, vi 실패. Edge 베트남어 두 음성에서 연결 종료 1006. 노트북 바로가기는 FIELDVOICE_OPENAI_VI_TTS=true로 베트남어만 유료 OpenAI gpt-4o-mini-tts coral 사용. 태국어 Niwat, 네팔어 Hemkala는 Edge. 일반 --tts-demo는 Edge 전용.
+6. STT_MODEL_SIZE=models/whisper-small-dialect-ko-ct2-int8, STT_DEVICE=cpu, STT_LOCAL_FILES_ONLY=true 및 위 베트남어 옵션으로 python -m fieldvoice --config config/laptop_virtual.yaml --headless --wav outputs/dialect-validation/<합성 세션>/000001_synthetic_ko.wav --retain-content --output outputs/laptop_hybrid 실행. 공개 연습 문장 한 건 실제 STT, OpenAI 번역, 세 언어 TTS, 가상 재생 완료 13.33초. 예제에 한해 결과 보관. 언어 품질 미검수.
+7. 바탕화면 FieldVoice 01~04 생성. scripts/run_laptop.cmd virtual, hardware, mock에 각각 --doctor 통과. 실제 두 프로필 Qt offscreen 시작 및 종료 성공. outputs/backup_audio에 세 WAV 복사 후 soundfile로 16kHz mono, 비무음 확인. python scripts/check_audio_devices.py 결과 WASAPI Realtek 내장 입출력만 확인. 외부 장치 연결 후 02에서 매핑하고 프로젝트 루트에 fieldvoice-settings.yaml로 저장. 물리 출력과 사람 PTT 미검증.
+최종 outputs/laptop_verified 검증 8개 단계 모두 통과. 모의 부하 320/320 완료, 순서 위반 및 동일 장치 중복 재생 0건. 반복 20/20 통과. 평가 12행은 고정 데이터 검사.
+
+## 노트북 스피커 재연결 교정 (2026-12-28)
+
+- 전원 재연결 후 사용자 청취 순서 1→3→2. Windows 출력 이름만으로 송신기 뒤의 스피커를 판별할 수 없어 장치 관리에 전체 순차 테스트와 ② ↔ ③ 출력 교체 및 자동 저장 추가. 1·2·3회 신호음을 듣고 필요하면 교체 후 재확인. 수신자와 언어는 유지. 로컬 fieldvoice-settings.yaml은 Git 제외.
+- python outputs/calibrate_gui.py 실행. 실제 GUI를 offscreen으로 열어 교체, 파일 재로드 일치, 내장 Realtek 마이크 배열 선택, 세 장치 순차 재생 확인. 현재 vi=pleigo BS07, th=2- USB Audio, ne=Realtek 헤드폰. 사용자 청취 재확인 및 실제 발화 PTT는 대기.
+- .venv/Scripts/python.exe -m pytest -q -m "not hardware" --basetemp=outputs/calibration-pytest 결과 179 passed, 4 deselected. FIELDVOICE_HARDWARE_CONFIG에 저장한 설정 절대 경로 지정 후 python -m pytest -q tests/hardware -m hardware --basetemp=outputs/calibration-hardware 결과 4 passed (검색 및 1·2·3개 스트림). python -m ruff check src tests scripts 통과.
+사용자 순차 청취 1→2→3 확인. scripts/run_laptop.cmd hardware와 동일한 설정으로 첫 실제 PTT 시험. Get-Content outputs/session_20261228_140144_4fc5017a/event_log.jsonl 및 GUI 결과 행 확인. 예문과 처리 문구 일치, STT 7.02초, 첫 재생 시작 20.13초, 전체 완료 24.53초. 세 출력 완료, 이번 발화 실제 청취 여부는 확인 대기.
+두 번째 실제 PTT 시험. Get-Content outputs/session_20261228_140144_4fc5017a/event_log.jsonl 및 GUI 2번 결과 확인. STT 3.32초, 번역 4.33~5.76초, 재생 시작 ne 9.04초 / vi 10.99초 / th 11.92초, 전체 완료 16.03초. 방향 유지, 세 개→세계 오인식 및 보정 누락. 세 언어 번역에는 수량 3 반영. 실제 청취 미확인.
+첫 PTT 세 스피커 청취를 사용자가 확인했다. 데스크톱 이전 준비로 git status -sb, git ls-remote origin refs/heads/main을 확인했고 기존 기준 커밋은 f2bc047이다. DESKTOP_HANDOFF.md에 환경 보존·모델 비교·노트북 복귀 절차를 기록했다.
