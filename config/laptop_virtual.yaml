@@ -1,7 +1,8 @@
 app: {mode: software_demo}
 stt:
-  model: models/whisper-small-dialect-ko-ct2-int8
+  model: models/whisper-small-fieldvoice-work-targeted155-ct2-int8
   device: cpu
+  allow_cpu_fallback: false
   local_files_only: true
   use_terminology_hints: true
 languages:

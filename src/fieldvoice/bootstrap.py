@@ -34,7 +34,11 @@ def build_pipeline(settings: Settings, session: Path | None = None) -> Pipeline:
                 settings.stt,
                 hotwords=Terminology().stt_hint() if settings.stt.use_terminology_hints else None,
             )
-            translator = OpenAITranslationProvider(env.openai_api_key, env.translation_model)
+            translator = OpenAITranslationProvider(
+                env.openai_api_key,
+                env.translation_model,
+                reasoning_effort=env.translation_reasoning_effort,
+            )
             tts = EdgeTTSProvider(settings.languages.voices, settings.languages.rates)
             if env.fieldvoice_openai_vi_tts:
                 from fieldvoice.tts.laptop_provider import LaptopTTSProvider

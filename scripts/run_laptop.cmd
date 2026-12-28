@@ -1,9 +1,12 @@
 @echo off
 setlocal
 cd /d "%~dp0.."
-set "STT_MODEL_SIZE=models/whisper-small-dialect-ko-ct2-int8"
+set "STT_MODEL_SIZE=models/whisper-small-fieldvoice-work-targeted155-ct2-int8"
 set "STT_DEVICE=cpu"
 set "STT_LOCAL_FILES_ONLY=true"
+set "STT_ALLOW_CPU_FALLBACK=false"
+set "TRANSLATION_MODEL=gpt-6.1-terra"
+set "TRANSLATION_REASONING_EFFORT=none"
 rem Vietnamese speech uses the paid OpenAI speech API on this laptop.
 set "FIELDVOICE_OPENAI_VI_TTS=true"
 set "profile=config/hardware_tuned_demo.yaml"
@@ -19,8 +22,6 @@ goto done
 :mock
 ".venv\Scripts\python.exe" -m fieldvoice --mode full_mock %2
 :done
-if errorlevel 1 (
-  if "%~2"=="" pause
-  exit /b 1
-)
-exit /b 0
+set "launch_exit=%errorlevel%"
+if not "%launch_exit%"=="0" if "%~2"=="" pause
+exit /b %launch_exit%

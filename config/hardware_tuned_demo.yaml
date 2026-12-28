@@ -1,6 +1,9 @@
 # Assign three physical outputs in the device tab and save the mapped profile.
 app: {mode: hardware_demo}
 stt:
+  model: models/whisper-small-fieldvoice-work-targeted155-ct2-int8
+  device: cpu
+  allow_cpu_fallback: false
   local_files_only: true
 devices:
   - {device_id: speaker_01, language: vi, output_type: real, device_name: CONFIGURE_ME_A, host_api: Windows WASAPI}

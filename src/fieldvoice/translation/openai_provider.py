@@ -15,7 +15,9 @@ class TranslationResponse(BaseModel):
 
 
 class OpenAITranslationProvider:
-    def __init__(self, api_key: str, model: str, client=None):
+    def __init__(
+        self, api_key: str, model: str, client=None, *, reasoning_effort: str | None = None
+    ):
         if not api_key or not model:
             raise PermanentProviderError("Set OPENAI_API_KEY and TRANSLATION_MODEL in .env")
         if client is None:
@@ -23,6 +25,7 @@ class OpenAITranslationProvider:
 
             client = AsyncOpenAI(api_key=api_key, max_retries=0)
         self.client, self.model = client, model
+        self.reasoning_effort = reasoning_effort
 
     async def translate(
         self, text: str, source_language: str, target_language: str, terminology: dict
@@ -36,6 +39,11 @@ class OpenAITranslationProvider:
         try:
             response = await self.client.chat.completions.create(
                 model=self.model,
+                **(
+                    {"reasoning_effort": self.reasoning_effort}
+                    if self.reasoning_effort is not None
+                    else {}
+                ),
                 messages=[
                     {
                         "role": "system",

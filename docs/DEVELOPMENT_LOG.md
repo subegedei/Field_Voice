@@ -447,3 +447,50 @@ Mock 파일과 명시 보관 세션의 자동 장기 삭제는 아직 구현하�
 사용자 순차 청취 1→2→3 확인. scripts/run_laptop.cmd hardware와 동일한 설정으로 첫 실제 PTT 시험. Get-Content outputs/session_20261228_140144_4fc5017a/event_log.jsonl 및 GUI 결과 행 확인. 예문과 처리 문구 일치, STT 7.02초, 첫 재생 시작 20.13초, 전체 완료 24.53초. 세 출력 완료, 이번 발화 실제 청취 여부는 확인 대기.
 두 번째 실제 PTT 시험. Get-Content outputs/session_20261228_140144_4fc5017a/event_log.jsonl 및 GUI 2번 결과 확인. STT 3.32초, 번역 4.33~5.76초, 재생 시작 ne 9.04초 / vi 10.99초 / th 11.92초, 전체 완료 16.03초. 방향 유지, 세 개→세계 오인식 및 보정 누락. 세 언어 번역에는 수량 3 반영. 실제 청취 미확인.
 첫 PTT 세 스피커 청취를 사용자가 확인했다. 데스크톱 이전 준비로 git status -sb, git ls-remote origin refs/heads/main을 확인했고 기존 기준 커밋은 f2bc047이다. DESKTOP_HANDOFF.md에 환경 보존·모델 비교·노트북 복귀 절차를 기록했다.
+
+
+## 2026-12-28 데스크톱 인수인계 기준 점검
+
+- `git fetch --no-tags origin main`으로 원격 main이 인수인계 기준 d1e88df임을 확인했다. 기존 main은 f2bc047이며 추적 파일 8개에 로컬 변경이 있다. 개발 로그 양쪽 변경을 보존하기 위해 `git worktree add --detach outputs/desktop-main-d1e88df origin/main`을 실행했다. 이 기록은 새 작업 트리에 추가했다.
+- `nvidia-smi --query-gpu=name,driver_version,memory.total,memory.free --format=csv` 결과 RTX 5050, VRAM 8151 MiB, 드라이버 610.88. 앱과 학습 환경 Python 3.11.15, 앱 CTranslate2 4.9.2와 faster-whisper 1.2.1, 학습 PyTorch 2.11.0+cu128에서 CUDA 사용 가능을 확인했다. 공개 모델 1개와 자체 CT2 모델 7개, 학습 결과 폴더 7개 및 평가 WAV 확인. CT2 폴더 8개에 앱 런타임 필수 파일 5개가 모두 있다.
+- 앱 환경에서 phone111과 로컬 평가 WAV 한 건을 faster-whisper로 반복 추론했다. 기본 환경의 CUDA 추론은 cublas64_12.dll 로딩에서 실패했다. 현재 셸 PATH에 기존 학습 환경의 torch/lib를 추가한 뒤 CPU INT8 / CUDA 기본 / CUDA INT8_FLOAT16에서 모델 로딩은 각각 0.298 / 0.365 / 0.274초, 첫 추론은 1.342 / 0.501 / 0.425초, 후속 3회 중앙값은 1.249 / 0.267 / 0.235초였다. 전사 문자열은 세 설정이 같았다. 새 작업 트리의 WhisperProvider도 CPU 대체 비활성 상태에서 CUDA로 로컬 전사를 완료했다. 녹음 한 건의 데스크톱 측정이다.
+- 새 작업 트리의 src를 PYTHONPATH로 지정하고 기존 앱 Python으로 `python -m pytest -q -m 'not hardware' --basetemp=outputs/desktop-check-pytest --junitxml=outputs/desktop-check-tests.xml` 실행. 179 passed, 4 deselected, 10.23초. 처음 지정한 작업 트리 밖 상대 cache_dir는 pytest가 거부해 기본 캐시로 재실행했다. 이전 루트의 같은 범위는 174 passed, 4 deselected였다.
+- `python -m fieldvoice --mode full_mock --doctor` 준비 통과. `python -m fieldvoice --mode full_mock --headless --instant --demo --output outputs/desktop-check-mock`으로 지시 7건과 세 언어 결과 21건 완료, 순서 위반·유실·동일 장치 재생 중첩 0건. 실제 번역·TTS API 호출과 물리 출력 시험은 이번 점검 범위에 없었다.
+- 다음 단계는 공개 방언 모델·phone111·targeted155를 고정 평가 세트와 새 PTT 발화로 비교하는 것이다. CER과 수량·단위·방향·부정·현장 용어 일치를 별도 집계한다. 이후 RTX 3050 Laptop 4GB에서 CPU INT8과 CUDA 설정의 초기 구간·반복 지연·VRAM을 비교한다. 공개 예문 반복으로 원격 번역과 TTS, 첫 재생 시작을 따로 계측하고 기존 언어별 병렬 요청과 장치 순서를 기준으로 개선을 평가한다.
+
+
+## 2026-12-28 데스크톱 1단계 — 시연용 Whisper 비교
+
+- 새 작업 트리 src를 PYTHONPATH로 지정하고 기존 앱 Python으로 `../../.venv/Scripts/python.exe -X utf8 -u outputs/desktop-asr-comparison/run_comparison.py` 실행. 공개 방언·phone111·targeted155를 동일한 CPU INT8 WhisperProvider, 한국어, VAD, 기본 용어 힌트로 비교했다. 입력 32개 × 모델 3종 총 96회 로컬 추론 완료.
+- 업무 지시 8건 및 이전 회귀 지시 4건 합산 CER은 공개 방언 38/306(12.42%), phone111 39/306(12.75%), targeted155 21/306(6.86%). 용어 녹음 18건은 11/277, 8/277, 8/277, 합성 2건은 1/32, 1/32, 0/32. 로컬 학습·검증 목록과 평가 WAV 해시 및 정규화 기준 문구 일치 0건. 사람 녹음은 읽기 목록 기준이며 수동 전사 검수는 미실시다.
+- 업무 지시에서 targeted155의 수량 11/11, 단위 11/11, 방향·위치 10/13, 금지 5/5, 현장 용어 12/16. RTX 3050 시연 후보로 targeted155 CPU INT8을 선정했다. 앱 실행 설정과 모델 파일은 변경하지 않았다. 학습과 원격 요청은 실행하지 않았다.
+- 상세 범주별 판정·오류와 시연 후보 해시는 `outputs/desktop-asr-comparison/REPORT.md`, 문장별 전사·편집 거리와 입력 해시는 동 폴더 results.json에 기록했다. 데스크톱 CPU 평가이며 노트북 PTT, 지연, GPU 메모리는 이 단계에서 측정하지 않았다.
+
+
+## 2026-12-28 데스크톱 2단계 — targeted155 CPU·CUDA 비교
+
+- `scripts/benchmark_targeted155.py`와 `docs/TARGETED155_RTX3050.md`를 추가했다. 이전 평가와 일치하는 WAV SHA-256 32개를 확인하고 로컬 전용 평가 ZIP을 만들었다. ZIP은 음성 32개와 manifest 1개로 CRC 검사 통과. Git 제외 경로에 보관했다.
+- 실제 명령은 `../../.venv/Scripts/python.exe -X utf8 -u scripts/benchmark_targeted155.py --model ../../models/whisper-small-fieldvoice-work-targeted155-ct2-int8 --manifest outputs/targeted155-eval32-private/manifest.json --output outputs/targeted155-desktop-benchmark --cuda-dll-dir ../../training/.venv/Lib/site-packages/torch/lib --include-cuda-int8-fp16`이다. RTX 5050에서 각 백엔드 새 프로세스로 첫 WAV 1회와 전체 WAV 3회 반복을 완료했다.
+- CPU INT8 / CUDA 기본 / CUDA INT8·FP16 순으로 모델 로딩 0.285 / 0.373 / 0.353초, 첫 추론 1.708 / 0.542 / 0.574초, 전체 반복 중앙값 1.348 / 0.201 / 0.173초, p95 1.622 / 0.283 / 0.247초. GPU 전체 VRAM 기준 대비 최고 관측 차이 +56 / +633 / +597 MiB.
+- CPU의 32개 전사가 이전 평가와 정확히 일치했다. CUDA 기본·CUDA INT8·FP16의 정규화 차이는 각각 4건·3건이다. 양쪽 CUDA 모두 평가 업무에서 한 장을 삼 장으로 인식해, RTX 3050 시연 후보는 targeted155 CPU INT8으로 유지했다. RTX 3050 실행·실제 PTT는 미실시다.
+- `ruff check`, `ruff format --check`, `git diff --check` 통과. `pytest -q tests/unit/test_provider_contracts.py tests/test_laptop_provider.py --basetemp=outputs/targeted155-provider-tests`는 14 passed. 백엔드별 반복 96건, ZIP 평가 음성의 해시, CPU 전사 일치 여부를 출력에서 다시 검증했다.
+- 상세 결과는 `outputs/targeted155-desktop-benchmark/REPORT.md` 및 `comparison.json`에 있다. 모델·.env·시연 실행 설정은 변경하지 않았다.
+
+
+## 데스크톱 3단계 — 번역 지연 최적화
+
+- `TRANSLATION_REASONING_EFFORT`를 선택형 환경 옵션으로 추가했다. 설정이 비어 있으면 API 요청에 추론 옵션을 보내지 않는다. 구조화 응답, 용어 전달, 병렬 번역·TTS 및 출력 순서 구현은 동일하다. 실제 .env와 노트북 바로가기는 그대로 두었다.
+- `../../.venv/Scripts/python.exe -X utf8 -u scripts/benchmark_translation.py --env-file ../../.env --output outputs/translation-stage3-real --rounds 12` 실행. gpt-6.1-terra 기본과 none을 같은 공개 텍스트, 기존 노트북 TTS 3종으로 교차 실행했다. 준비 2건을 제외한 24건·언어 결과 72개 완료, 재시도 0. 로컬 녹음은 사용하지 않았다.
+- 전체 첫 가상 재생 중앙값/p95 기본 4.811/5.461초 → none 3.469/3.856초. 번역 중앙값 vi 3.460→1.820초, th 2.878→2.076초, ne 4.173→2.645초. 언어별 번역·TTS·재생 중앙값과 p95는 `outputs/translation-stage3-real/REPORT.md` 및 comparison.json에 기록.
+- 공개 문장의 수량·단위·방향·금지 극성은 두 설정 모두 세 언어에서 각 12/12 유지됐다. 네팔어에서 왼쪽 통로를 통과해 안으로 들어가지 말라는 표현은 기본 5/12, none 4/12. 시연 리허설에 targeted155 CPU INT8 + gpt-6.1-terra none을 권장한다. 실제 스피커·PTT 시간은 측정하지 않았다.
+- 변경 파일 Ruff 검사·포맷, `git diff --check` 통과. Provider·파이프라인 집중 회귀 41 passed. `pytest -q -m 'not hardware' --basetemp=outputs/translation-stage3-full-regression --junitxml=outputs/translation-stage3-full-regression.xml` 결과 180 passed, 4 deselected (9.92초). 적용과 반복 실행 방법은 `docs/TRANSLATION_LATENCY.md`에 기록했다.
+
+
+## 데스크톱 4단계 — RTX 3050 시연 묶음
+
+- 새 작업 트리의 `scripts/run_laptop.cmd`와 시연 YAML에 targeted155 CPU INT8을 반영했다. 시연 실행에 gpt-6.1-terra와 none을 고정했다. 하드웨어 실행은 기존과 같이 루트의 fieldvoice-settings.yaml을 우선 사용한다. 원본 루트의 .env·장치 매핑과 노트북의 기존 바로가기는 수정하지 않았다.
+- 시연 공개 텍스트 1건을 새 설정으로 OpenAI 번역·OpenAI/Edge TTS·가상 출력에 연결했다. 세 언어 완료, 총 5.34초. 공개 문장의 합성 결과 3개를 예비 WAV로 묶고, 기존 합성 한국어 WAV 1개를 로컬 인식 점검용으로 넣었다. 사용자 녹음은 사용하지 않았다.
+- `../../.venv/Scripts/python.exe -X utf8 -u scripts/package_demo.py --model-dir ../../models/whisper-small-fieldvoice-work-targeted155-ct2-int8 --samples outputs/laptop-final-public-audio/sample_audio --smoke-wav ../../outputs/dialect-validation/synthetic_smoke_e9394bba/000002_synthetic_ko.wav --output outputs/laptop-final/FieldVoice_RTX3050_Demo.zip` 실행. ZIP 73개 항목 및 내부 SHA-256 검증 통과. .env, 장치 매핑, 사용자 녹음·학습 데이터·실행 로그 제외 검증. ZIP SHA-256은 0c41c62cb923d7d115cc8b1c0bc35eb177a9914b003786e4561b39f86e0cd5ee.
+- 별도 압축 해제 경로에서 `uv sync --locked --offline --no-dev --extra ai --python <기존 Python 3.11>`로 캐시에서 57개 설치. 가져오기 스크립트로 모의 기존 .env·매핑을 복사한 뒤, 재실행 시 두 위치의 기존 파일 해시 보존 확인. 새 묶음에서 mock, virtual, hardware의 --doctor 통과. hardware는 모의 매핑으로 로컬 준비 검사만 수행했다.
+- 압축 해제 묶음에서 FULL_MOCK 데모 7/7, 세 언어 WAV 21개, 순서 위반·겹침 0건. `scripts/transcribe_wav.py sample_audio/ko_public_smoke.wav --config config/laptop_virtual.yaml`의 targeted155 CPU 로컬 전사가 기준과 일치했다. 포함 WAV 4개는 16kHz 모노 PCM16 및 비무음 확인.
+- `pytest -q -m 'not hardware' --basetemp=outputs/laptop-final-regression --junitxml=outputs/laptop-final-regression.xml` 결과 180 passed, 4 deselected (10.11초). 실제 노트북 PTT·3대 청취·재연결은 `docs/DEMO_HANDOFF.md`의 절차로 확인한다.

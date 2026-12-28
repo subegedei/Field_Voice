@@ -149,6 +149,9 @@ class Environment(BaseSettings):
     openai_api_key: str = Field(default="", repr=False)
     fieldvoice_openai_vi_tts: bool = False
     translation_model: str = ""
+    translation_reasoning_effort: (
+        Literal["none", "low", "medium", "high", "xhigh", "max"] | None
+    ) = None
     stt_model_size: str | None = None
     stt_device: str | None = None
     stt_allow_cpu_fallback: bool | None = None
